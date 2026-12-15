@@ -1,0 +1,68 @@
+# Keep Zephyr workspaces, dependencies and SDKs outside the project.
+.west/
+/zephyrproject/
+/zephyr/
+/modules/
+/bootloader/
+zephyr-sdk*/
+
+# CMake, Ninja, Zephyr and compiler output
+build/
+build-*/
+build_*/
+cmake-build-*/
+twister-out*/
+CMakeFiles/
+CMakeCache.txt
+CMakeUserPresets.json
+cmake_install.cmake
+compile_commands.json
+build.ninja
+.ninja_deps
+.ninja_log
+*.o
+*.obj
+*.a
+*.elf
+*.hex
+*.map
+*.uf2
+/firmware/**/*.bin
+
+# Local Python environments, caches and coverage
+.venv/
+.venv-*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+dist/
+
+# Unreviewed captures and private material
+# Keep reviewed results and binary protocol fixtures trackable.
+/captures/
+/results/local/
+/private/
+/orders/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+
+# Local editor and operating system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
