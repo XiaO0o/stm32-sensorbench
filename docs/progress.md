@@ -1,5 +1,66 @@
 # SensorBench 开发日志
 
+## 2026-12-16 · Day 2 · 构建与 USB 枚举通过
+
+**当前交接点**　已同步 Day 1 基线，SensorBench 当前分支为 `feat/zephyr-bringup`。两次 Hello World 构建和 CN8 接板后的 USB 枚举均已通过，未烧录。Day 2 收尾由用户在内置终端暂存、提交并推送文档。恢复会话时先在 SensorBench 仓库运行 `git status -sb`，核对本地与远端提交，跳过已完成的步骤。等用户明确说“继续 Day 3”再进入下一阶段。下方 Day 1 到货预估和排期仅用于回顾。
+
+### 本地、远端和实板分别验收
+
+| 范围 | 已核实 | 待完成 |
+| --- | --- | --- |
+| 本地 Git | 已执行 `git switch -c feat/zephyr-bringup main`。检查 `git status -sb` 和 `git rev-parse HEAD main origin/main`，切换时工作树干净，三者起点一致。 | 提交前核对暂存区仅含 AGENTS、README、实验计划、构建记录和本日志。 |
+| GitHub 基线 | 本机 CLI 确认账号与仓库所有者一致。用户创建[私有仓库](https://github.com/XiaO0o/stm32-sensorbench)，关联 `origin` 并执行 `git push -u origin main`。GitHub API 确认默认分支 `main` 指向 [Day 1 原提交](https://github.com/XiaO0o/stm32-sensorbench/commit/6428b4b52a04cd0975158c9e254b41962df3cf2d)，本地跟踪 `origin/main`。 | 本记录写于功能分支首次推送前。推送后比对本地与 GitHub 上功能分支的 SHA。 |
+| GitHub 任务 | 查重后由用户创建 [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1)。创建时五项均未勾选。已取得前三项的本地证据，未修改远端清单。 | Day 2–3 共用此 Issue 和分支。完成全部条件前用 `Refs #1`，暂不开 PR。 |
+| 无板构建 | 两次干净构建均成功，BIN 和 HEX 分别逐字节相同。见[构建记录](bring-up.md)。 | 编译和链接通过，仍需验证板上运行结果。 |
+| 硬件 | 用户确认 ST B-U585I-IOT02A 到货并接好。macOS 枚举出 STLINK-V3 和一个虚拟串口，二者的 USB 厂商和产品编号一致。 | 板卡修订号、SWD 通信、烧录、复位后串口输出和 IMU 身份尚待核实。 |
+
+后续先读 [AGENTS.md](../AGENTS.md) 和本页，再核对实际分支及未提交改动。用户在 Codex 内置终端（zsh）亲自执行写入 Git 或 GitHub 的操作、登录、安装和烧录。每次仅提供一条可直接执行的命令，检查实际输出后再继续。先前连接器无法访问此私有仓库，已用本机 GitHub CLI 只读核验。遇到 404 先核对身份和权限，保留已有仓库。
+
+### 工具链检查与下一步
+
+- 用 `sw_vers`、`uname -m`、`command -v`、版本命令、Homebrew 安装清单及常用路径复查。macOS 26.7.3，arm64，zsh 5.9。Git 2.54.0、gh 2.103.3、Homebrew 7.0.21（`/opt/homebrew`）、Apple Clang 21.0.0、gperf 3.0.3 可用。
+- 内置终端提示符显示 Conda `(base)`。安装前后台 `python3` 为 3.14.5，Conda 基础环境解释器为 3.14.6。两个终端的 PATH 可能不同，使用显式解释器路径。初查未找到 west、Zephyr SDK、Arm 交叉编译器或 STM32CubeProgrammer。
+- **已验证**　用户在内置终端执行 `/opt/homebrew/bin/brew install python@3.12 cmake ninja dtc`。核对 Homebrew 清单并逐一运行 `/opt/homebrew/bin` 下的四个工具，得到 Python 3.12.16（arm64）、CMake 4.5.1、Ninja 1.13.2、DTC 1.8.1。Python 可导入 `venv`、`ensurepip` 和 `ssl`。
+- Python、CMake 和 DTC 达到 [Zephyr v4.5.0 入门指南](https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/v4.5.0/doc/develop/getting_started/index.rst) 所列版本下限。该版本源码的 [SDK_VERSION](https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/v4.5.0/SDK_VERSION) 指定 1.0.1，与已安装版本一致。
+- **虚拟环境已创建**　用户在仓库根目录执行 `/opt/homebrew/bin/python3.12 -m venv --prompt sensorbench-zephyr ../../work/zephyrproject/.venv`。已验证该目录在仓库外，Python 3.12.16（arm64）与 pip 26.2.2 均使用该环境，系统及用户包目录未混入。
+- **已激活**　用户在仓库根目录的内置终端（zsh）运行 `source ../../work/zephyrproject/.venv/bin/activate`。提示符已出现 `sensorbench-zephyr`，仍显示 Conda `(base)`。独立检查确认专用解释器加载的是该环境内的 pip。激活只影响当前 shell，新开终端时重新核对。
+- **west 已验证**　用户在仓库根目录运行 `../../work/zephyrproject/.venv/bin/python -m pip --require-virtualenv install west==1.5.0`。虚拟环境内的 `west --version` 返回 `West version: v1.5.0`，模块位于 `.venv/lib/python3.12/site-packages/west`，`pip check` 未发现依赖冲突。
+- **工作区已验证**　用户在 SensorBench 仓库根目录运行 `../../work/zephyrproject/.venv/bin/west init --mr v4.5.0 -o=--depth=1 ../../work/zephyrproject`。Git 警告提到的 `d6e5dc6` 是附注标签对象。核对 `v4.5.0^{commit}` 和 `HEAD` 均为 [官方发布提交 41d10b5](https://github.com/zephyrproject-rtos/zephyr/commit/41d10b59730406bbab4ca9f1fbbe9e96aafb4966)。Zephyr 源码树干净，`west manifest --validate` 通过，清单为 `zephyr/west.yml`。目标板定义和 Hello World 示例存在。无需重新初始化。
+- **已进入源码目录**　用户从 SensorBench 仓库根目录执行 `cd ../../work/zephyrproject/zephyr`。已从这里用 `west topdir` 核实上一级为包含 `.west` 和 `.venv` 的工作区。
+- **模块已验证**　用户在 Zephyr 源码根目录运行 `../.venv/bin/west update --narrow -o=--depth=1 cmsis_6 hal_stm32`。逐项比较各模块的 `HEAD` 与 `west.yml`，`cmsis_6` 为 `1c1840af7a7e757d6e2fec3ddb0e5ce0dfcc93c8`，`hal_stm32` 为 `c9550199186236d610092f4005f8c9bae2a6bfcf`，均完全一致。两个工作树干净，已找到 `core_cm33.h` 和 `stm32u585aiixq-pinctrl.dtsi`。
+- **Python 基础依赖已验证**　用户在 Zephyr 源码根目录执行 `../.venv/bin/python -m pip --require-virtualenv install -r scripts/requirements-base.txt`。筛选系统条件后 19 项全部满足要求，`pip check` 无冲突。SDK 命令可加载，`west boards` 可列出 `b_u585i_iot02a`，这只验证了目标板定义。
+- **SDK 已验证**　用户在 Zephyr 源码根目录运行 `../.venv/bin/west sdk install --version 1.0.1 --install-base ../.. --gnu-toolchains arm-zephyr-eabi`。SDK 位于仓库外的 `work/zephyr-sdk-1.0.1`，已向 CMake 注册。确认实际编译器为 arm64 主机上的 GCC 14.3.0，目标为 `arm-zephyr-eabi`。安装器跳过了可选的 macOS 主机工具。未使用 ccache。
+- **无板构建通过**　在 Zephyr 源码根目录激活虚拟环境后运行 `west build -p always -b b_u585i_iot02a -d build samples/hello_world`，另用独立空目录复建。两次退出码均为 0。用 `cmp` 核对两份 BIN 和两份 HEX。链接器报告示例静态占用 Flash 17,020 B、RAM 4,192 B。ELF、镜像摘要和复现步骤见[英文记录](bring-up.md)。生成的设备树选择 USART1、115200 波特，传感器节点尚未在实板上验证。
+- **USB 初始观察**　16:09（渥太华时间）检查 `ioreg -p IOUSB -w 0` 未见 ST-LINK 名称，未见 `/dev/cu.usbmodem*` 或 `/dev/tty.usbmodem*` 节点。此时未确认是否已插线，不能据此判断板卡好坏。
+- **接板枚举通过**　18:30 复查仍未见设备。用户确认接好 CN8 后，18:42–18:43 通过 `ioreg -p IOUSB -w 0` 观察到新增的 STLINK-V3。USB 注册表和 pySerial 3.5 均报告 STMicroelectronics，VID/PID 为 `0483:374e`。在 Zephyr 源码根目录运行 `../.venv/bin/python -m serial.tools.list_ports '0483:374e'`，仅匹配 `/dev/cu.usbmodem1103`。注册表确认 `/dev/tty.usbmodem1103` 是同一串口的另一个入口。重连时重新枚举，程序中不写死端口号。未打开串口或读写目标芯片。
+- **烧录前检查**　后台 PATH 和 Zephyr 在 macOS 默认检查的路径中均未找到 `STM32_Programmer_CLI`。已核对 `build/zephyr/runners.yaml` 和该版本烧录脚本，默认配置请求全片擦除。Day 3 先复查工具路径并补齐缺失项，确认目标板、构建目录和是否需要保留出厂固件，说明覆盖风险后由用户亲自执行。届时再验证复位后 115200 8N1 串口输出。今天未开发 IMU 采集或 Python 上位机。
+
+### 调整后的计划（渥太华时间）
+
+以下均为目标。每天最多 8 小时，12 个核心日共最多 96 小时，最多 3 个弹性日，总计不超过 120 小时。
+
+| 日期 | 开发日 | 目标 |
+| --- | --- | --- |
+| 12/15 | Day 1 | 本地基线，已完成。 |
+| 12/16 | Day 2 | 首次同步、Issue 和分支约 1.5 小时，工具链约 3 小时，示例构建与板卡枚举约 2 小时，证据、文档及分支提交和推送约 1.5 小时。 |
+| 12/17 | Day 3 | 真板 Hello World、115200 8N1 串口、ISM330DHCX 标识、总线和设备树。复用提前完成的验收证据。 |
+| 12/18 | Day 4 | 52 Hz 六轴采集，静置、翻面、绕轴旋转各 10 秒，检查单位、方向与时间戳。 |
+| 12/19 | Day 5 | 定义帧格式、字节序、CRC、序号和复位规则，准备正常、截断、粘包和坏帧样本。 |
+| 12/20 | Day 6 | Python 串口解析、重新同步、原始日志、CSV、pytest 和首张图。 |
+| 12/21 | Day 7 | A 版同步发送，保留可复现提交和真板日志。 |
+| 12/22 | Day 8 | B 版分线程和有界队列，满时丢新帧并计数。保持时间戳位置一致，入队前生成序号。 |
+| 12/23 | Day 9 | 验证 START、STOP、STATUS、非法指令与断线恢复，分列模拟、回放和实板结果。 |
+| 12/24 | Day 10 | 按[实验计划](experiment-plan.md)完成 52 Hz A/B 正常与延迟工况的 12 轮实测，目标 v0.1、图表与简历初稿。 |
+| 12/25 | 休息 | 不安排开发。 |
+| 12/26 | Day 11 | 26 和 104 Hz 各测 10 分钟，固定配置测 30 分钟稳定性。 |
+| 12/27 | Day 12 | 复现检查、英文 README 和报告、60 秒演示与候选版本。 |
+| 12/28–30 | 弹性日 | 优先修复和补测。余量用于有证据的性能优化、自动化构建、日志回放、图表、英文演示和面试复盘。 |
+| 12/31–2027/01/03 | 日历缓冲 | 不增加开发工时，01/03 备好简历，按项目计划 01/04 为首次上传截止日。 |
+
+**复用边界**　分开数据输入、解析和分析，记录设备来源、时间基准、单位、采样频率与坐标轴约定。有余量时用真实 IMU 日志离线回放，比较不同动作的角速度波动。当前项目不涉及机器人控制、舵机、步态、强化学习、ROS 2 或额外采购，不宣称已兼容 MicroDuck。
+
+---
+
 ## 2026-12-15 · Day 1 · 项目启动
 
 **当前交接点**　仓库初始化与实验设计。开发板按未到货处理。Day 2 尚未开始，等用户明确说“继续 Day 2”。新会话先读 [AGENTS.md](../AGENTS.md) 和本页，再检查 Git 状态。

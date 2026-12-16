@@ -4,8 +4,12 @@
 SensorBench will compare two ways to send the same IMU data at 52 Hz and
 measure the timing and data loss trade-offs on a real board.
 
-**Status — in development, Day 1.** The experiment is specified. Hardware is
-pending. There is no runnable firmware, host application or measured result yet.
+**Status — board bring-up in progress.** Two clean builds of Zephyr's Hello
+World sample produced identical firmware images on the same Mac. macOS
+detected the onboard ST-LINK probe and its virtual serial port over CN8.
+See the [build steps and evidence](docs/bring-up.md) and
+[bring-up checklist](https://github.com/XiaO0o/stm32-sensorbench/issues/1).
+Board execution, IMU acquisition and performance measurements are pending.
 
 ## Planned data path
 
@@ -50,10 +54,11 @@ criteria, metrics and evidence required to compare both versions.
 
 1. Pin the Zephyr revision and toolchain. Cross-compile the upstream Hello
    World sample for `b_u585i_iot02a` without a board.
-2. Specify the wire format and exercise the decoder with labelled synthetic
-   inputs before connecting hardware.
-3. Verify the board, IMU and serial controls locally. Preserve a reproducible
-   revision of each firmware variant and collect the 52 Hz runs.
+2. Verify the board, serial output and IMU locally. Check all six axes at
+   52 Hz before specifying the wire format.
+3. Exercise the decoder with labelled synthetic inputs, then test the serial
+   controls on hardware. Preserve a reproducible revision of each firmware
+   variant and collect the 52 Hz runs.
 4. Publish verified build and test steps, a system diagram, representative
    raw data, a comparison plot and a report with limitations.
 

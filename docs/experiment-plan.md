@@ -29,15 +29,18 @@ delay from the sampler while increasing the age of the received data.
 
 ## Acceptance before comparison
 
-All rows are **untested**. Save pass and failure counts, failure reasons and
-the corresponding inputs separately for offline and hardware tests.
+The [board-free build and USB enumeration passed](bring-up.md).
+Boot, UART output and the remaining checks are pending.
+Save pass and failure counts, failure reasons and the corresponding inputs
+separately for offline and hardware tests.
 
 | Check | Acceptance criterion | Evidence |
 | --- | --- | --- |
 | Board-free build | A clean Zephyr Hello World build for `b_u585i_iot02a` exits successfully and produces a nonempty `build/zephyr/zephyr.elf`. | Command, versions, revision, target and build output |
 | Protocol | Specify sync header, length, sequence, MCU time, six axes and CRC. Define widths, byte order, signedness, scales, units, time resolution, CRC parameters and coverage, restart and wrap rules. | English specification and known-good frames |
 | Offline decoder | Feed valid, split, truncated, concatenated and bad-CRC inputs. Emit each intact frame once, reject corrupt frames, count errors and recover at the next valid frame. Verify known CSV values and interval calculations. | Labelled synthetic fixtures, pytest results and separate replay reports |
-| Board and UART | Use a data-capable Micro-B cable at CN8. Observe ST-LINK and its virtual port. Flash Hello World, reset and verify its text on the enumerated port at 115200 8N1. | Board revision, port settings, boot log |
+| USB enumeration | Connect a data-capable Micro-B cable at CN8. Identify ST-LINK and match its USB identifiers to the virtual serial port. | USB and serial inventories before and after connection |
+| Boot and UART | Flash Hello World, reset and verify its text on the enumerated port at 115200 8N1. | Board revision, port settings, boot log |
 | IMU identity | On I2C2 at 7-bit address `0x6B`, read register `0x0F` (WHO_AM_I) and expect `0x6B`. The address and ID have distinct meanings. | Bus, register and actual response |
 | Motion | Hold still for 10 s, flip and hold for 10 s, then rotate about a known axis for 10 s. Check gravity magnitude near 9.81 m/s² and near-zero angular rate at rest, a sign change on the gravity axis and a response on the rotation axis. | Annotated six-axis trace with units. This checks orientation and units only. |
 | Control and recovery | Verify `START` begins acquisition, `STOP` halts it and `STATUS` agrees with state and counters. Reject an invalid command without changing state. Close and reopen the port, query state and resume a valid stream. Exclude console text from binary data. | Local automated test log, status snapshots and raw bytes |
