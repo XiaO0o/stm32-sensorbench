@@ -1,8 +1,46 @@
 # SensorBench 开发日志
 
+## 2026-12-18 · Day 3 · 烧录前检查
+
+**当前交接点**　Day 3 进行中，暂转 Windows 做只读对照。沿用 [私有仓库的 `feat/zephyr-bringup` 分支](https://github.com/XiaO0o/stm32-sensorbench/tree/feat/zephyr-bringup) 和 [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1)。Mac 上两个固件均已编译，IMU 的四项模拟测试通过。只校验了内部 Flash 的前 16 KiB，未完成备份，未烧录，未收到实板 Hello World 输出，未实际读取 IMU 身份。先确认通信稳定和原程序保留方案。今天不进入六轴采集。
+
+### Windows 新会话从这里开始
+
+1. 先确认当前 Codex 操作的是连接开发板的 Windows 本机。使用本机 PowerShell，检查 Git、当前目录、已有仓库和 GitHub 账号权限。遵守 [AGENTS.md](../AGENTS.md)，用中文讲解，每次只给一条命令，用户执行 Git/GitHub 写操作、登录、安装和烧录。不要把 Mac 的路径或虚拟环境带到 Windows。
+2. 交接准备时已核对 GitHub，功能分支仍为 Day 2 的 `aaf59f0`，`main` 为 `6428b4b`。先确认 Mac 的 Day 3 提交已推送。Windows 没有本地副本时克隆现有功能分支，已有副本时检查本地修改及分叉，在可快进时更新。核对本地 HEAD 与 GitHub 分支完整 SHA 相同，并确认有 `firmware/imu_id/src/main.c`。不要重新初始化、重复开 Issue 或覆盖本地工作。两台机器轮流工作，切换前推送并核验，切回后先同步。
+3. 将克隆得到的 `stm32-sensorbench` 根目录设为 Codex 本地项目。先读本页和[技术记录](bring-up.md)。首次在仓库内执行 `git status -sb`。SDK、west 工作区、工具、构建产物和私有 Flash 读回文件留在原机器，按需要在 Windows 单独配置。
+4. **Windows 首轮硬件检查可以独立进行**。同一块 B-U585I-IOT02A 尽量用原数据线连接 CN8。检查设备管理器、实际 COM 号与驱动状态，再用 STM32CubeProgrammer 检查 ST-LINK 板型、SWD 芯片 ID、容量和重复读回一致性。只出现串口不能证明 Flash 读写正常。Windows 状态尚待核实。
+5. 用户预计 12/19 收到 USB-A 转 Micro-B 线，再测试 Mac 经扩展坞连接。记录主机、端口、线材及集线器变化。换线和换连接路径同时发生时，不能只归因于某一个因素。不要求额外采购。
+
+### Mac 侧已验证与未完成项
+
+- **本地与 GitHub**　恢复时本地 HEAD 和上游跟踪分支均为 `aaf59f0`，保留 Day 2 收尾日志。未新建分支、推送或修改 Issue。应用更新后内置终端为工作区外层目录的 zsh，仅显示 Conda `(base)`。从这里进入 Zephyr 的相对路径为 `work/zephyrproject/zephyr`，虚拟环境仍在其上一级。
+- **镜像与配置**　核对 `build/CMakeCache.txt`、`build/zephyr/.config` 和 `zephyr.dts`。目标为 `b_u585i_iot02a/stm32u585xx`，示例为 `samples/hello_world`。HEX 从 `0x08000000` 起，解码后与 17,020 字节 BIN 一致，BIN 的 SHA-256 与 Day 2 相符。对照手册核实 USART1、I2C2、IMU 地址和中断引脚，详见[验收记录](bring-up.md)。尚未读取 `WHO_AM_I`。
+- **实板**　14:22 重新枚举到一个 STLINK-V3 虚拟串口（`0483:374e`，`/dev/cu.usbmodem1103`）。`DIS_U585AI` 卷的 `DETAILS.TXT` 显示探针固件版本 `V3J8M3`。尚未核对实板修订号或通过 SWD 读取目标芯片，未烧录，未验证串口输出。
+- **安装包已核验**　用户从 [ST 官网](https://www.st.com/en/development-tools/stm32cubeprog.html) 下载 `SetupSTM32CubeProgrammer_2.24.0_Mac-aarch64.zip`。归档 CRC 全部通过，保留 macOS 隔离属性解压到仓库外的 `work/stm32cubeprog-2.24.0`。安装器版本为 2.24.0，内置 Java 为 arm64。沙盒内签名服务报错，改由本机 `codesign` 严格验证通过，签名方为 STMicroelectronics SA。Gatekeeper 返回 `accepted` 和 `Notarized Developer ID`。
+- **安装通过**　用户在内置终端打开已核验的安装器并完成向导。Zephyr 能从默认目录找到 `STM32_Programmer_CLI`，实测版本 2.24.0，包含 arm64。无需修改 PATH。沙盒内 CLI 未检测到探针，改用本机授权只读检查。
+- **SWD 首次识别通过**　14:31 用 `-l st-link` 识别一块 B-U585I-IOT02A。通过 `-c port=SWD mode=HOTPLUG -ob displ` 读取 MCU 信息与选项字节，探针报告 3.30 V、8000 kHz。设备 ID 为 `0x482`（STM32U575/U585 系列），芯片修订版 W，PCB 修订号尚未确认。RDP Level 0，TZEN 和 SWAP_BANK 均为 0。读取容量寄存器 `0x0BFA07A0` 得到 `0x0800`，即 2048 KiB。
+- **首次备份失败**　14:32 在仓库外的私有目录尝试 `-c port=SWD mode=HOTPLUG -u 0x08000000 0x200000 internal-flash.bin`。进度到 100% 后出现 USB 传输错误，退出码 1，未生成备份。请求 `freq=3300` 重试时报 `DEV_USB_COMM_ERR`，未确认实际降频。复查时 macOS 仍有串口，但 CLI 列出的固件版本与板型均为 `-`，即使退出码为 0 也不能判通过。未发现常用调试器进程。原因待查，未擦除、未烧录、未写选项字节。
+- **重连后 USB 枚举不完整**　14:38–14:39 复查 `ioreg -p IOUSB -w 0`，仍能看到 STLINK-V3，USB 树中控制器和探针之间未见 Hub。没有虚拟串口或挂载的 `DIS_U585AI`。CLI 返回 `DEV_CONNECT_ERR`，板型与版本均缺失。内核日志显示配置描述符请求 9 字节，返回 0 字节（`0xe00002ed`）。此次未进入 SWD 阶段，未继续读取 Flash，未烧录。
+- **第二个 USB-C 口直连**　用户确认没有扩展坞。14:41–14:44 复查 USB 路径变化，串口为 `/dev/cu.usbmodem2103`，探针重新报告正确板型与版本。SWD 实测 3300 kHz，容量寄存器仍为 `0x0800`。首个 8 KiB 页可读，连续读 2 MiB 再次失败。重新识别后按 16 KiB 分块，首块两次一致且前半与单页读回相符。下一块在 `0x08004000` 读取失败，探针又报 `DEV_USB_COMM_ERR`。仅核实 16 KiB，未完整备份。Hello World HEX 覆盖前三个 8 KiB 页。
+- **备份工具**　仓库外 `work/preflash-20261218.rfGGwdCf/` 存放本机私有备份和只读脚本 `read_flash.py`，禁止提交。模拟内容不一致、短读和传输异常均能停止并从已验证块继续。实板尚未完成全程验证。
+- **第三个 USB-C 口直连**　用户确认第三个口已接好。14:47 USB 路径 `01100000`，虚拟串口 `/dev/cu.usbmodem1103`，ST-LINK 板型与版本正确。3300 kHz 热连接返回设备 ID `0x482` 和 Rev W，随后报 `Fail to read NVM Size` 和 USB 管道停滞，退出码 1。本轮未读到容量寄存器，也未继续读备份块。三个直连口均出现过错误，尚不能区分线材、探针或主机兼容性问题。用户没有扩展坞，不要求购买。
+- **IMU 身份程序已构建**　新增 [firmware/imu_id](../firmware/imu_id/src/main.c)。在 Zephyr 源码根目录激活虚拟环境后执行 `west build -b b_u585i_iot02a -d ../../day3-imu-id ../../../outputs/stm32-sensorbench/firmware/imu_id`。目标为 STM32U585，链接占用 Flash 19,776 B、RAM 4,360 B。原 Hello World 校验值未变。首次镜像检查误设 HEX 必须连续，复核 ELF 布局和 `objcopy --gap-fill 0xFF` 后确认两段 HEX 与 BIN 对应数据一致，间隔四字节填充正确。
+- **模拟测试**　用临时主机测试程序替换 I2C 调用，直接编译诊断程序的 `main.c`。控制器未就绪、读取失败、错误 ID 和匹配 ID 四种模拟情况均按预期处理。未烧录，未收到实板串口输出，未实测 IMU 身份。详细步骤见[英文记录](bring-up.md)。
+- **切换前检查**　暂停在 Mac 三个直连口之间的重复尝试。交接准备时 Mac 本地有 README、技术记录、开发日志和三个 IMU 诊断工程文件待提交。检查真实 Git 状态后继续，避免重复操作。根因仍未确定。
+
+## 2026-12-18 · Day 2 收尾复核 · 已通过
+
+**收尾记录**　12/16 完成构建、USB 枚举和本地提交，12/18 复核推送结果。原排期只表示计划。当时 Day 3 尚未开始，后续沿用 `feat/zephyr-bringup` 和 [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1)。
+
+- **本地**　用户在内置终端暂存了五份文档并提交。检查 `git status -sb` 和 `git rev-list --left-right --count 'HEAD...@{upstream}'`，补写本条前工作区干净，领先和落后均为 0。此条随下一次实质改动提交。
+- **GitHub**　用户从 Zephyr 源码根目录执行 `git -C ../../../outputs/stm32-sensorbench push -u origin feat/zephyr-bringup`。用 GitHub CLI 只读查询远端，确认[功能分支](https://github.com/XiaO0o/stm32-sensorbench/tree/feat/zephyr-bringup)、本地 HEAD 和上游跟踪分支指向[同一提交](https://github.com/XiaO0o/stm32-sensorbench/commit/aaf59f02b7d94925f6bf4032d8666fb3dc3b6e07)。其父提交仍是远端 `main` 的 Day 1 基线。Issue 开放，前三项已有[验收证据](bring-up.md)，远端清单尚未勾选，该分支没有开放的 PR。
+- **实板**　12/16 已确认 STLINK-V3 与虚拟串口枚举。尚未验证 SWD、烧录、复位后串口输出和 IMU 身份。本次复核未操作硬件。
+- **下次开始**　在 SensorBench 仓库先运行 `git status -sb`，保留本条日志，再用 `command -v STM32_Programmer_CLI` 和 Zephyr 默认搜索路径复查烧录工具。重新枚举串口，核对板卡、构建目录及出厂程序保留需求。默认烧录配置会请求全片擦除。
+
 ## 2026-12-16 · Day 2 · 构建与 USB 枚举通过
 
-**当前交接点**　已同步 Day 1 基线，SensorBench 当前分支为 `feat/zephyr-bringup`。两次 Hello World 构建和 CN8 接板后的 USB 枚举均已通过，未烧录。Day 2 收尾由用户在内置终端暂存、提交并推送文档。恢复会话时先在 SensorBench 仓库运行 `git status -sb`，核对本地与远端提交，跳过已完成的步骤。等用户明确说“继续 Day 3”再进入下一阶段。下方 Day 1 到货预估和排期仅用于回顾。
+**推送前记录**　已同步 Day 1 基线，SensorBench 当前分支为 `feat/zephyr-bringup`。两次 Hello World 构建和 CN8 接板后的 USB 枚举均已通过，未烧录。Day 2 收尾由用户在内置终端暂存、提交并推送文档。恢复会话时先在 SensorBench 仓库运行 `git status -sb`，核对本地与远端提交，跳过已完成的步骤。等用户明确说“继续 Day 3”再进入下一阶段。下方 Day 1 到货预估和排期仅用于回顾。
 
 ### 本地、远端和实板分别验收
 
