@@ -1,8 +1,18 @@
 # SensorBench 开发日志
 
+## 2026-12-19 · Day 5 · UART 二进制数据帧与离线样本
+
+**当前交接点**　[Issue #5](https://github.com/XiaO0o/stm32-sensorbench/issues/5) 已创建，用户从 `main` 的 `4850abc` 创建了 `feat/uart-protocol`。已完成[英文协议](uart-protocol.md)、[样本清单](../tests/fixtures/uart_v1/cases.json)和[离线检查脚本](../tests/uart_vectors.py)。本轮修改仍在本地。未修改或烧录实板固件，Day 4 原始记录未变。
+
+- **帧格式**　建议的 v1 数据帧为 48 字节，6 字节头、40 字节载荷、2 字节 CRC。多字节整数为小端序。载荷依次为 32 位启动标识、32 位序号、64 位 MCU 微秒时间戳和六个有符号 32 位轴值，轴值以 SI 单位的百万分之一编码。比较时保留连续序号的大间隔，排除跨启动、重连、缺帧和时间异常的间隔。
+- **预算**　从 Day 4 三个实验窗口取 1,656 行含 CRLF 的记录，均值 75.36 字节。115200 8N1 和标称 52 Hz 下，文本理论占用 34.02%，二进制理论占用 21.67%。未测二进制传输性能。
+- **离线验收**　在 Git 根目录运行 `python3 tests/uart_vectors.py`。13 份合成二进制样本重建后逐字节相同。正常帧的 CRC 为 `0xFAA8`，线上字节为 `A8 FA`。Python 标准库、逐位算法和本机编译的 Zephyr v4.5.0 `crc16_itu_t` 结果一致。仓库外临时 C 测试在 `work/day5-offline.s5wk4cHR/`，主机适配头处理了 Clang 的 `__weak` 宏冲突。校验覆盖区及 CRC 字段逐位翻转共 368 次，均检出。临时副本中单字节损坏和错误的时间间隔预期均触发检查失败。
+- **边界**　11 组分块方案已核对长度。整文件样本验证不能代替流式解码测试。Day 6 再按清单逐块送入解码器，验证重同步、事件和 CSV。Day 4 的 55.25 Hz 偏差仍待排查。
+- **恢复会话**　先在仓库根目录运行 `git status -sb`，核对本地与远程状态。继续当前 Issue 和分支，检查暂存文件、提交、推送、创建并审查 PR，合并由用户决定。停在 Day 5。
+
 ## 2026-12-19 · Day 4 · 52 Hz 六轴采集
 
-**当前交接点**　[Issue #3](https://github.com/XiaO0o/stm32-sensorbench/issues/3) 的三组实板运动数据已录完。翻面和绕 Z 轴旋转响应符合预期。两路配置为 52 Hz，板端读取间隔对应约 55.25 Hz，原因未确定。当前为从 `main` 的 `63385a5` 创建的 `feat/imu-52hz-acquisition`，本轮成果还未暂存或推送。
+**验收结果**　三组实板运动数据已录完。翻面和绕 Z 轴旋转响应符合预期。两路配置为 52 Hz，板端读取间隔对应约 55.25 Hz，原因未确定。功能分支 `feat/imu-52hz-acquisition` 从 `main` 的 `63385a5` 创建。
 
 - **依赖核查**　用户通过 `west update --narrow -o=--depth=1 hal_st` 补齐驱动依赖。核对 `modules/hal/st` 实际 HEAD 为 `ce795a9b0de623022c17d2ff394587c024aec850`，与 Zephyr v4.5.0 清单一致。
 - **实现与构建**　[采集固件和复现命令](../firmware/imu_sample/README.md)。独立构建目录 `work/day4-imu-sample`。生成设备树为 I2C2、地址 `0x6B`，两路 52 Hz，±4 g 和 ±500 °/s。关闭无关传感器后链接报告为 Flash 25,508 字节、RAM 5,592 字节。BIN 与 HEX 匹配，ELF 入口与复位向量一致。BIN SHA-256 为 `90187df5dc096eb45289ec3114d8e2c3494c1883a3c452eff0fbea481f0ccd2a`。Day 3 固件和三份主 Flash 备份校验通过。
@@ -10,7 +20,7 @@
 - **实板烧录与启动**　用户通过 1000 kHz 复位下连接烧录，工具报告擦除第 0–3 页、写入校验通过并复位。17:27:32 EST，串口 115200 8N1 输出 `CTRL1_XL=0x38` 和 `CTRL2_G=0x34`。外层 `work/day4-smoke.Jx2ePZG0/` 的启动短测只录了约 5 秒。首帧加速度三轴均为 39.199219 m/s²，保留原始记录，未用于三个正式窗口。
 - **运动验收**　外层 `work/day4-motion.yRSvGjXg/` 保存三个独立串口会话和主机时间。用户确认首次静置时板子倾斜，之后翻面放稳，再绕板面法向往返旋转。[原始数据、分析方法与结果](../results/day4/README.md) 已放在仓库内。每组取板端 10 秒、552 条记录，窗口内序号连续，读错计数保持为零。静置和翻面后的 Z 轴均值为 +8.688 和 −9.706 m/s²，旋转时 Z 轴角速度范围 −1.417 至 +1.328 rad/s。
 - **限制与复核**　重新打开串口时有旧行及损坏的起始行，已按文件记录排除范围，未改动原始字节。三个窗口的平均间隔约 18.10 ms，配置值对应 19.23 ms。未独立测量传感器时钟，也未读取 `INTERNAL_FREQ_FINE`，不能断言偏差来自某一个环节。后续 A/B 对照前须复核。当前固件仍连续输出文本，监听已关闭。
-- **下一步**　先在仓库根目录执行 `git status -sb`，按 [Issue #3](https://github.com/XiaO0o/stm32-sensorbench/issues/3) 核对固件、文档及四份原始文件校验值，指导用户暂存、提交、推送和创建 PR。不要重刷或重复三组实验。止于 Day 4。
+- **最终同步**　`aac2737` 重新构建的固件与实测 BIN 一致。[PR #4](https://github.com/XiaO0o/stm32-sensorbench/pull/4) 已合并，[Issue #3](https://github.com/XiaO0o/stm32-sensorbench/issues/3) 已关闭。用户快进同步后，Mac 与 GitHub 的 `main` 均为 [4850abc](https://github.com/XiaO0o/stm32-sensorbench/commit/4850abc5b758eb7ccf9c523e0f5e98c5f3758725)，四份 UART 文件校验及三组窗口复算均通过。
 
 ## 2026-12-19 · Day 3 续 · Mac 扩展坞复测、Hello World 与 IMU 身份验证
 

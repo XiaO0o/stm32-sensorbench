@@ -35,7 +35,10 @@ check](bring-up.md#imu-hardware-result) passed. The [motion check](../results/da
 confirmed gravity reversal and a dominant Z response to rotation.
 The text build yielded about 55.25 Hz at a 52 Hz setting. Retain the
 nominal timing reference and investigate the offset before comparing A and B.
-The binary protocol and remaining checks are pending.
+The [UART v1 data frame](uart-protocol.md) and its
+[synthetic test vectors](../tests/fixtures/uart_v1/cases.json) have been
+checked offline. Streaming recovery, binary hardware transmission and
+the remaining checks are pending.
 Save pass and failure counts, failure reasons and the corresponding inputs
 separately for offline and hardware tests.
 
