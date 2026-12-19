@@ -4,11 +4,13 @@
 SensorBench will compare two ways to send the same IMU data at 52 Hz and
 measure the timing and data loss trade-offs on a real board.
 
-**Status — boot, UART and IMU identity verified.** The B-U585I-IOT02A
+**Status — six-axis motion checked on hardware.** The B-U585I-IOT02A
 booted Zephyr v4.5.0 and printed Hello World at 115200 8N1. The
 [IMU diagnostic](firmware/imu_id/src/main.c) then read `0x6B` from the
-ISM330DHCX `WHO_AM_I` register over I2C2. Six-axis sampling and performance
-measurements are pending.
+ISM330DHCX `WHO_AM_I` register over I2C2. The [six-axis firmware](firmware/imu_sample/README.md)
+captured three [10-second motion windows](results/day4/README.md).
+The MCU observed about 55.25 Hz with both channels configured for 52 Hz.
+The rate difference remains open. The A/B comparison is pending.
 
 Both images passed programming verification. In a separate
 [SWD comparison](docs/bring-up.md#imu-readback-comparison), the diagnostic

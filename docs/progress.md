@@ -1,8 +1,20 @@
 # SensorBench 开发日志
 
+## 2026-12-19 · Day 4 · 52 Hz 六轴采集
+
+**当前交接点**　[Issue #3](https://github.com/XiaO0o/stm32-sensorbench/issues/3) 的三组实板运动数据已录完。翻面和绕 Z 轴旋转响应符合预期。两路配置为 52 Hz，板端读取间隔对应约 55.25 Hz，原因未确定。当前为从 `main` 的 `63385a5` 创建的 `feat/imu-52hz-acquisition`，本轮成果还未暂存或推送。
+
+- **依赖核查**　用户通过 `west update --narrow -o=--depth=1 hal_st` 补齐驱动依赖。核对 `modules/hal/st` 实际 HEAD 为 `ce795a9b0de623022c17d2ff394587c024aec850`，与 Zephyr v4.5.0 清单一致。
+- **实现与构建**　[采集固件和复现命令](../firmware/imu_sample/README.md)。独立构建目录 `work/day4-imu-sample`。生成设备树为 I2C2、地址 `0x6B`，两路 52 Hz，±4 g 和 ±500 °/s。关闭无关传感器后链接报告为 Flash 25,508 字节、RAM 5,592 字节。BIN 与 HEX 匹配，ELF 入口与复位向量一致。BIN SHA-256 为 `90187df5dc096eb45289ec3114d8e2c3494c1883a3c452eff0fbea481f0ccd2a`。Day 3 固件和三份主 Flash 备份校验通过。
+- **主机模拟**　仓库外 `work/day4-check.yjarm82U/` 下的临时 C 测试引入同一份 `main.c`，替换驱动和时钟接口。检查配置不符、总线错误、单路就绪时跳过读取、双路就绪、读取失败、时间戳顺序、通道错误和负小数格式，断言均通过。未模拟真实串口耗时或传感器运动。
+- **实板烧录与启动**　用户通过 1000 kHz 复位下连接烧录，工具报告擦除第 0–3 页、写入校验通过并复位。17:27:32 EST，串口 115200 8N1 输出 `CTRL1_XL=0x38` 和 `CTRL2_G=0x34`。外层 `work/day4-smoke.Jx2ePZG0/` 的启动短测只录了约 5 秒。首帧加速度三轴均为 39.199219 m/s²，保留原始记录，未用于三个正式窗口。
+- **运动验收**　外层 `work/day4-motion.yRSvGjXg/` 保存三个独立串口会话和主机时间。用户确认首次静置时板子倾斜，之后翻面放稳，再绕板面法向往返旋转。[原始数据、分析方法与结果](../results/day4/README.md) 已放在仓库内。每组取板端 10 秒、552 条记录，窗口内序号连续，读错计数保持为零。静置和翻面后的 Z 轴均值为 +8.688 和 −9.706 m/s²，旋转时 Z 轴角速度范围 −1.417 至 +1.328 rad/s。
+- **限制与复核**　重新打开串口时有旧行及损坏的起始行，已按文件记录排除范围，未改动原始字节。三个窗口的平均间隔约 18.10 ms，配置值对应 19.23 ms。未独立测量传感器时钟，也未读取 `INTERNAL_FREQ_FINE`，不能断言偏差来自某一个环节。后续 A/B 对照前须复核。当前固件仍连续输出文本，监听已关闭。
+- **下一步**　先在仓库根目录执行 `git status -sb`，按 [Issue #3](https://github.com/XiaO0o/stm32-sensorbench/issues/3) 核对固件、文档及四份原始文件校验值，指导用户暂存、提交、推送和创建 PR。不要重刷或重复三组实验。止于 Day 4。
+
 ## 2026-12-19 · Day 3 续 · Mac 扩展坞复测、Hello World 与 IMU 身份验证
 
-**当前交接点**　Day 3 硬件验收通过。Mac 经扩展坞连接 CN8，板上现为 IMU 诊断程序。两次启动均读到正确身份码。1000 kHz 下复位连接的前三页读回通过，热连接异常原因未定。[Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1) 的五项要求已有证据，Issue 仍开放。待同步最新记录并完成 PR 流程。未开始 Day 4。
+**验收结果**　Day 3 硬件验收通过。Mac 经扩展坞连接 CN8，板上为 IMU 诊断程序。两次启动均读到正确身份码。1000 kHz 下复位连接的前三页读回通过，热连接异常原因未定。
 
 - **仓库**　复测开始时 `feat/zephyr-bringup` 与本地上游跟踪引用均为 `f6c26a7`，工作区干净。12/18 已验证该提交推送到 GitHub。首次推送被拒后，用户执行 `git fetch origin`，确认 Windows 记录 `42e5175` 和 Mac 验收记录 `a7d6750` 均基于 `f6c26a7`。Windows 实测数据来自 12/18 的提交。用户执行合并后，已在工作区整合两份文档的四处冲突。换机时先检查远程分支，避免用过期的本地跟踪引用判断同步状态。
 - **连接与测试**　13:35–13:37（渥太华时间）USB 树显示 STLINK-V3 位于 USB 2.1 Hub 下，实际串口 `/dev/cu.usbmodem11303`。芯片 ID、容量及此前失败的 `0x08004000` 起始区间均可读。以 3300 kHz 读取一次、8000 kHz 读取两次，每份 2,097,152 字节，逐字节和 SHA-256 均一致。可与历史首块和本次第二块的独立读回对应。传输后再次连接并读取容量成功。不能单独归因于扩展坞或线材。见[复现命令与证据](bring-up.md)。
@@ -14,7 +26,7 @@
 - **IMU 实测**　核对 `work/day3-imu-id` 的板型、设备树、BIN、HEX 和 SHA-256，用户按[验收记录](bring-up.md#imu-hardware-result)执行烧录。1000 kHz 复位下连接（Under Reset）写入 19,776 字节并校验成功。14:17:14 EST 在 `/dev/cu.usbmodem11303` 以 115200 8N1 收到 I2C2 地址 `0x6B`、寄存器 `0x0F`、实测值 `0x6B` 和 PASS。监听已关闭。外层 `work/imu-uart-20261219.XvbU4J9f/capture.log` 保留带时间戳的串口记录。未测试六轴数据、采样率或中断。
 - **IMU 启动后 SWD 复查**　1000 kHz 热连接报告 899 KiB，前三页读回与固件不匹配。外层 `work/imu-verify-20261219.1MupBeSr/pages.bin` 仅用于排查，禁止恢复。实际 200、1000、3300 kHz 下容量寄存器均读到 `0xF383`，与烧录前的 `0x0800` 不同。此前两次 1000 kHz 读回通过仅适用于当时的 Hello World 测试。
 - **复位下连接对照**　用户按[对照命令](bring-up.md#imu-readback-comparison)以 1000 kHz 读取前三页并复位，未重刷。容量报告为 2 MiB。同目录 `pages-ur.bin` 共 24,576 字节，前 19,776 字节与诊断 BIN 逐字节相同，余下 4,800 字节均为 `0xFF`。本次没有读回其余页。14:21:06 EST 再次启动，四行串口输出与首次相同，两次身份读取均通过。第二份日志位于外层 `work/imu-retest-20261219.XjWhLL3W/capture.log`，监听已关闭。
-- **恢复会话**　在仓库根目录先运行 `git status -sb`，核对最新验收文档和 GitHub 同步状态。无需重刷。使用现有 `feat/zephyr-bringup` 分支完成文档提交、推送和 PR，先核实是否已有 PR。合并由用户决定并执行。停在 Day 3。
+- **最终同步**　验收记录提交 `358a304` 已推送。[PR #2](https://github.com/XiaO0o/stm32-sensorbench/pull/2) 已合并，[Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1) 已关闭。用户执行 `git pull --ff-only origin main` 后，Mac 与 GitHub 的 `main` 均为 [63385a5](https://github.com/XiaO0o/stm32-sensorbench/commit/63385a54d853a2eec61a7d797494c5064c2de80c)，合并结果与审查版本的文件树一致。审查时两份固件重新构建后均与实测 BIN 一致，四项模拟测试通过，GitHub 未报告 CI 检查。
 
 ## 2026-12-18 · Day 3 · Windows 工具链和两份镜像验证通过
 

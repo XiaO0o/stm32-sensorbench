@@ -31,8 +31,11 @@ delay from the sampler while increasing the age of the received data.
 
 The board-free build, USB enumeration, [Hello World boot and UART
 output](bring-up.md#hello-world-on-hardware) and [IMU identity
-check](bring-up.md#imu-hardware-result) passed. Motion, sample timing,
-the binary protocol and the remaining checks are pending.
+check](bring-up.md#imu-hardware-result) passed. The [motion check](../results/day4/README.md)
+confirmed gravity reversal and a dominant Z response to rotation.
+The text build yielded about 55.25 Hz at a 52 Hz setting. Retain the
+nominal timing reference and investigate the offset before comparing A and B.
+The binary protocol and remaining checks are pending.
 Save pass and failure counts, failure reasons and the corresponding inputs
 separately for offline and hardware tests.
 
