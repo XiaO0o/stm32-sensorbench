@@ -4,7 +4,7 @@
 
 **当前交接点**　Mac 经扩展坞连接 CN8，Hello World 写入、复位后串口输出和两次 1000 kHz 完整读回均通过。保留现有接线，后续 SWD 优先使用 1000 kHz。串口只验证了板端发送。继续 [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1)，尚未实测 IMU 身份，不进入 Day 4。
 
-- **仓库**　复测开始时 `feat/zephyr-bringup` 与本地上游跟踪引用均为 `f6c26a7`，工作区干净。12/18 已验证该提交推送到 GitHub。本次仅在本地更新文档，未核实 Windows 端测试结果。
+- **仓库**　复测开始时 `feat/zephyr-bringup` 与本地上游跟踪引用均为 `f6c26a7`，工作区干净。12/18 已验证该提交推送到 GitHub。首次推送被拒后，用户执行 `git fetch origin`，确认 Windows 记录 `42e5175` 和 Mac 验收记录 `a7d6750` 均基于 `f6c26a7`。Windows 实测数据来自 12/18 的提交。用户执行合并后，已在工作区整合两份文档的四处冲突。换机时先检查远程分支，避免用过期的本地跟踪引用判断同步状态。
 - **连接与测试**　13:35–13:37（渥太华时间）USB 树显示 STLINK-V3 位于 USB 2.1 Hub 下，实际串口 `/dev/cu.usbmodem11303`。芯片 ID、容量及此前失败的 `0x08004000` 起始区间均可读。以 3300 kHz 读取一次、8000 kHz 读取两次，每份 2,097,152 字节，逐字节和 SHA-256 均一致。可与历史首块和本次第二块的独立读回对应。传输后再次连接并读取容量成功。不能单独归因于扩展坞或线材。见[复现命令与证据](bring-up.md)。
 - **本机私有备份**　工作区外层目录下的 `work/hub-check-20261219.29QY3hIu/` 在 Git 仓库外。保留 `full-3300-a.bin`、两份 8000 kHz 副本、局部读回及 `SHA256SUMS`。已用 `shasum -a 256 -c SHA256SUMS` 校验。只覆盖内部主 Flash，不含外部存储、OTP 和选项字节，未测试恢复。禁止提交备份。
 - **Hello World 烧录**　复核唯一的 B-U585I-IOT02A、芯片 ID `0x482`、启动地址 `0x08000000` 和三份备份。官方示例的 17,020 字节 BIN 与 HEX 和 Day 2 校验值一致。用户亲自在 zsh 执行[烧录命令](bring-up.md#hello-world-on-hardware)。三个目标扇区均有变化，工具从增量模式回退到常规写入，擦除第 0–2 页，替换原程序，报告 `Download verified successfully` 并软件复位。
@@ -12,9 +12,30 @@
 - **烧录后只读复查**　外层 `work/hello-verify-20261219.S0f8eu9I/` 下的 `readback.bin`（8000 kHz）与 `pages-3300.bin`（3300 kHz）容量报告异常且内容不匹配，禁止用于恢复。降到 1000 kHz 后容量寄存器读到 `0x0800`。`full-1000.bin` 和 `full-1000-repeat.bin` 完全相同，开头与固件逐字节一致，第 2 页剩余部分为 `0xFF`，从 `0x08006000` 起与烧录前备份一致。高速读回异常的根因未确定。
 - **恢复会话**　在仓库根目录先运行 `git status -sb`，确认本次文档的暂存、提交和同步状态。无需重刷 Hello World。接下来复核独立构建 `work/day3-imu-id`、重新枚举并先开串口监听，说明将替换 Hello World，再由用户烧录 IMU 诊断固件，实测 I2C2 上的 `WHO_AM_I`。
 
-## 2026-12-18 · Day 3 · 烧录前检查
+## 2026-12-18 · Day 3 · Windows 工具链和两份镜像验证通过
 
-**当前交接点**　Day 3 进行中，暂转 Windows 做只读对照。沿用 [私有仓库的 `feat/zephyr-bringup` 分支](https://github.com/XiaO0o/stm32-sensorbench/tree/feat/zephyr-bringup) 和 [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1)。Mac 上两个固件均已编译，IMU 的四项模拟测试通过。只校验了内部 Flash 的前 16 KiB，未完成备份，未烧录，未收到实板 Hello World 输出，未实际读取 IMU 身份。先确认通信稳定和原程序保留方案。今天不进入六轴采集。
+**Windows 构建完成时（12/18 历史状态）**　沿用 `feat/zephyr-bringup` 和 [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1)。Windows 已具备两个固件的独立构建环境。继续禁止擦除、烧录和写选项字节。原程序与私有归档保持不变，独立介质副本待做。实板启动、串口输出和 IMU 身份仍未验证。
+
+- **GitHub 与 Git**　用户在内置 PowerShell 安装 GitHub CLI 2.108.0 并完成浏览器授权。用 `gh auth status`、`gh api user` 和 `gh repo view` 确认账号、HTTPS 和私有仓库权限。用户用 `git config --local` 设置作者名和 GitHub 隐私邮箱，实际作者与提交者均匹配 Mac 的历史身份。本次文档提交前，本地 HEAD、上游和 GitHub 功能分支均为 `f6c26a7`，Issue #1 开放，功能分支无开放 PR。
+- **Windows 环境**　沿用 Git 和 7-Zip。用户通过 WinGet 安装主机工具，创建 `C:\sb\zephyrproject\.venv`，安装 west 1.5.0，在仓库外初始化 Zephyr v4.5.0，仅更新 `cmsis_6` 和 `hal_stm32`。核对三份源码的提交与 Mac 一致，清单验证通过。Python 3.12.10 满足全部 20 项 Windows 基础依赖，`pip check` 通过。SDK 1.0.1 位于 `C:\sb\zephyr-sdk-1.0.1`，实测 ARM GCC 14.3.0。当前终端的 PATH 调整在关闭后失效。新开终端按[英文记录](bring-up.md#windows-build-verification-on-2026-12-18)的已有工作区步骤恢复，无需重装。
+- **构建验收**　两次 `west build` 分别使用 `C:\sb\build\day3-hello` 和 `C:\sb\build\day3-imu-id`，退出码均为 0。BIN 的 SHA-256 分别与 Mac 记录一致，ELF、复位向量和 HEX 校验通过。首次文本检查漏掉同一总线上的后续节点，改用 Zephyr 的设备树解析器并正确解析 GPIO 引用后，两份配置的 USART1、I2C2、地址和 PE11 均通过检查。两个默认烧录配置仍含 `--erase`，未执行。
+- **下次开始**　在 `D:\CodeX\stm32-sensorbench` 先运行 `git status -sb`。核对当前分支、本地 HEAD 和 GitHub 功能分支的最新提交，保留任何未提交改动。独立介质就绪后再复制、验证私有归档。用户解除禁令前保持烧录暂停，不进入 Day 4。
+
+## 2026-12-18 · Day 3 · Windows 只读对照通过
+
+**只读对照完成时**　继续 [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1) 和 `feat/zephyr-bringup`。在 Windows 上用原线直连 CN8，两档 SWD 频率下共四次读回完整 2 MiB 内部 Flash，逐字节一致。保留原程序，暂停在烧录前。未擦除、未烧录、未写选项字节，未验证恢复、串口启动输出或 IMU 身份。今天不进入六轴采集。
+
+- **本地与 GitHub**　用户在 Windows 内置 PowerShell 通过 Git Credential Manager 克隆已有私有仓库到 `D:\CodeX\stm32-sensorbench`。编辑记录前，`git status -sb` 显示工作树和暂存区干净，`git rev-list --left-right --count 'HEAD...@{upstream}'` 返回 `0 0`。用 `git ls-remote` 核对 GitHub 功能分支、本地 HEAD 和上游均为 [f6c26a7](https://github.com/XiaO0o/stm32-sensorbench/commit/f6c26a70fcf5b17253378efc0cf1e1e22e8820d4)，已包含 [IMU 诊断源码](../firmware/imu_id/src/main.c)。默认分支仍为 `main`。连接器返回 404，本机 Git 可读。未新建 Issue、分支或 PR。
+- **环境**　Windows 11 x64 build 26300，后台 PowerShell 7.6.9，Git 2.53.0.windows.1，Git Credential Manager 2.7.0。未找到 GitHub CLI、west 或 Zephyr SDK，Git 提交身份尚未配置。本次对照无需重新构建。用户下载并安装 STM32CubeProgrammer 2.24.0 Win64 到默认路径，ZIP 的 CRC、安装器与 CLI 的签名、CLI 版本均核验通过。
+- **USB**　渥太华时间 15:21，WinUSB 在 60 秒内重新打开调试接口 61 次，固件、模式和电压查询全部成功。15:31 板卡离线，用户确认期间未接板，不计入通信故障。22:16 重新接入同一端口，COM3、调试和存储接口均恢复。详见[英文实测记录](bring-up.md#windows-readback-on-2026-12-18)。
+- **SWD 与备份**　`-l st-link` 确认板型和固件，Hot Plug 读到 `0x482`、Rev W、`0x0800` KiB。3300 kHz 下先复核首个 8 KiB 页和前两块 16 KiB，覆盖 Mac 失败的 `0x08004000`。随后以 3300 和 8000 kHz 各做两次完整读回，每份 2,097,152 字节。四份 SHA-256 相同，六份局部读回均匹配对应区间。每次完整读回后重新识别探针和容量成功。数据与 `SHA256SUMS.txt` 在本次 Windows 会话仓库外的 `work/preflash-win-20261218-2217/`，保留私有，不提交。仅覆盖内部主 Flash。
+- **实板修订号**　用户核对板上贴纸为 `MB1551-U585AI-D01`。按 [UM2839 的标识规则](bring-up.md#board-revision-and-archive-on-2026-12-18)，PCB 修订号为 D，装配修订号为 01。SWD 报告的 W 仅指 MCU 芯片修订号。
+- **保留方案**　保留 C 盘原件，在仓库外的 `D:\CodeX\SensorBench-Backups\B-U585I-IOT02A\2026-12-18-preflash` 建立私有归档。10 份二进制文件和原校验清单均与源文件逐字节相同，`Get-FileHash` 复核 10/10 通过。归档内 `README.md` 记录主镜像、覆盖范围和离线验证方法。未核对 ST 出厂镜像，未测试恢复，未备份外部 Flash、EEPROM 或选项字节。C、D 是同一硬盘的不同分区，独立介质副本按用户安排稍后再做。
+- **下一步**　在 Windows 仓库根目录先执行 `git status -sb`。独立介质就绪后复制整个私有归档并重新核对校验清单。若继续对照 Mac，记录主机端口、线材和 Hub，每次尽量只改变一项。当前无法确定 Mac 失败的根因。保持禁止擦除和烧录，尤其不要运行会请求全片擦除的默认 Zephyr 烧录流程。
+
+## 2026-12-18 · Day 3 · 烧录前检查（切换到 Windows 前的记录）
+
+**切换前交接点**　Day 3 进行中，暂转 Windows 做只读对照。沿用 [私有仓库的 `feat/zephyr-bringup` 分支](https://github.com/XiaO0o/stm32-sensorbench/tree/feat/zephyr-bringup) 和 [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1)。Mac 上两个固件均已编译，IMU 的四项模拟测试通过。只校验了内部 Flash 的前 16 KiB，未完成备份，未烧录，未收到实板 Hello World 输出，未实际读取 IMU 身份。先确认通信稳定和原程序保留方案。今天不进入六轴采集。
 
 ### Windows 新会话从这里开始
 
@@ -113,7 +134,7 @@
 
 ## 2026-12-15 · Day 1 · 项目启动
 
-**当前交接点**　仓库初始化与实验设计。开发板按未到货处理。Day 2 尚未开始，等用户明确说“继续 Day 2”。新会话先读 [AGENTS.md](../AGENTS.md) 和本页，再检查 Git 状态。
+**Day 1 结束时**　仓库初始化与实验设计。开发板按未到货处理。Day 2 尚未开始，等用户明确说“继续 Day 2”。新会话先读 [AGENTS.md](../AGENTS.md) 和本页，再检查 Git 状态。
 
 ### 今天做了什么
 

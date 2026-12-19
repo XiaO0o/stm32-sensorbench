@@ -4,8 +4,10 @@
 
 Two clean builds of Zephyr's unmodified `samples/hello_world` produced
 identical binary and Intel HEX images on the same Mac. macOS enumerated
-ST-LINK and its virtual COM port. The board printed Hello World after
-reset. The onboard IMU still needs a physical identity check.
+ST-LINK and its virtual COM port, but USB transfers failed on three ports.
+Windows returned four identical 2 MiB internal flash images over SWD.
+On December 19, the board printed Hello World after a reset with the Mac
+connected through a USB hub. The IMU identity check is pending.
 
 ## Build inputs
 
@@ -54,7 +56,7 @@ test -s build/zephyr/zephyr.elf
 shasum -a 256 build/zephyr/zephyr.bin
 ```
 
-## Evidence from this host
+## Build evidence from macOS
 
 | Check | Result |
 | --- | --- |
@@ -128,7 +130,7 @@ On 2026-12-18 the probe reappeared with the same IDs and serial port.
 The ST-LINK volume `DIS_U585AI` reported probe firmware `V3J8M3` in
 `DETAILS.TXT`.
 
-### SWD identification on 2026-12-18
+### macOS SWD identification on 2026-12-18
 
 STM32CubeProgrammer 2.24.0 was installed from ST's macOS Arm package.
 The Zephyr runner found the executable at the default location even though
@@ -156,7 +158,7 @@ connects without requesting a halt or reset. The initial queries succeeded.
 | Option bytes | `RDP=0xAA` (level 0), `TZEN=0`, `SWAP_BANK=0` |
 
 The shared device ID identifies the MCU family. Revision W describes the
-silicon. The PCB revision still needs a separate check.
+silicon. The owner later checked the [board label](#board-revision-and-archive-on-2026-12-18).
 
 ### Backup attempt and USB failure
 
@@ -190,9 +192,106 @@ the block read, so reducing the transfer size alone did not resolve the issue.
 
 The Hello World HEX spans `0x08000000` through `0x0800427B`, covering
 three [8 KiB pages](https://www.st.com/resource/en/datasheet/stm32u585ai.pdf#page=24).
-The 16 KiB verified on December 18 covered only the first two. Keep the raw readbacks
+The verified 16 KiB covers only the first two. Keep the raw readbacks
 outside Git. See the [ST-LINK V3 troubleshooting note](https://community.st.com/stm32-mcus-60/faq-possible-communication-failure-between-stlink-v3-and-some-recent-computers-141999)
 for port selection. The root cause on this host remains unconfirmed.
+
+### Windows readback on 2026-12-18
+
+**Four complete reads matched.** The same board and cable connected
+directly to the Windows host at CN8. No external hub was present. The
+following checks used Windows 11 x64 build 26300 and PowerShell 7.6.9.
+Times are local to Ottawa.
+
+| Layer | Observation |
+| --- | --- |
+| USB | Intel USB 3.20 host controller, root hub 1, port 12. STLINK-V3 at `0483:374e`, debug interface, COM3 and `DIS_U585AI`. |
+| Probe | B-U585I-IOT02A, firmware `V3J8M3`, 3.30 V reported by STM32CubeProgrammer 2.24.0 Win64. |
+| Target | Hot Plug returned `0x482`, silicon revision W. Register `0x0BFA07A0` returned `0x0800` KiB (2048 KiB). |
+| Option bytes | Display only. `RDP=0xAA` (level 0), `TZEN=0`, `SWAP_BANK=0`. |
+
+At 15:21, before installing CubeProgrammer, a WinUSB check opened and
+closed the debug interface once per second for 60 seconds. All 61 sets of
+[firmware, mode and voltage queries](https://github.com/pyocd/pyOCD/blob/main/pyocd/probe/stlink/stlink.py)
+succeeded. The probe reported 3.296–3.299 V. These requests did not access
+the target over SWD. The board was disconnected between sessions.
+
+At 22:16 the board returned on the same port. A transient Windows code 18
+on the debug interface cleared during enumeration. All interfaces reported
+OK before the first SWD check. The [ST debug and VCP drivers](https://www.st.com/en/development-tools/stsw-link009.html) were version
+2.2.0.0. Rediscover the port after reconnection. Avoid sharing instance IDs.
+
+```powershell
+Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'USB\VID_0483*' } | Format-Table Status, Class, FriendlyName -AutoSize
+```
+
+#### Readback procedure and results
+
+Use a new private directory outside Git and one connected probe. The
+examples assume the default Windows installation. Run each line separately.
+Check the board name and firmware before connecting. In the recorded runs
+the CLI also selected the verified probe by serial number, omitted here.
+
+```powershell
+$cli = 'C:\Program Files\STMicroelectronics\STM32Cube\STM32CubeProgrammer\bin\STM32_Programmer_CLI.exe'
+& $cli -l st-link
+& $cli -c port=SWD mode=HOTPLUG freq=3300 -r16 0x0BFA07A0 0x2
+```
+
+For each [upload from the target](https://dev.st.com/stm32cube-docs/prog/2.24.0/en/docs/markup/CubeProg_Command_Lines.html)
+use a fresh filename. Check the CLI exit code, actual SWD frequency,
+device ID and file length. Stop on any error, short read or mismatch.
+The first read used this command.
+
+```powershell
+& $cli -c port=SWD mode=HOTPLUG freq=3300 -u 0x08000000 0x2000 page0-a.bin
+```
+
+Repeat the read in a separate CLI process and compare the files byte for
+byte before increasing the range. The table lists the start address and
+the byte count passed to `-u` in each pair of runs.
+
+| SWD (kHz) | Start | Bytes requested | Result |
+| ---: | --- | ---: | --- |
+| 3300 | `0x08000000` | `0x2000` | Two 8 KiB reads matched. |
+| 3300 | `0x08000000` | `0x4000` | Two 16 KiB reads matched, including the first page. |
+| 3300 | `0x08004000` | `0x4000` | Two 16 KiB reads matched at the address where the Mac transfer failed. |
+| 3300 | `0x08000000` | `0x200000` | Two full reads matched. CLI elapsed times were 7.83 s and 7.94 s. |
+| 8000 | `0x08000000` | `0x200000` | Both full reads matched the 3300 kHz image. Each CLI run took about 4.84 s. |
+
+All ten flash reads exited with status 0. Each full file was 2,097,152 bytes.
+All four matched byte for byte and had the same SHA-256 digest. Each
+short read matched its range in the full image. After each full read,
+the probe still reported its board and firmware, and the target returned
+the same device ID and capacity. The files and checksum list stay private.
+
+The Windows tests did not reproduce the Mac failures at either speed.
+The host, USB controller and software stack changed together. These
+results cannot isolate a cause or establish long-term reliability.
+Keep the cable fixed when comparing ports where possible. If both cable
+and hub change, record both changes.
+
+### Board revision and archive on 2026-12-18
+
+The owner read `MB1551-U585AI-D01` from the physical board label.
+[ST UM2839, sections 10.1–10.3](https://www.st.com/resource/en/user_manual/um2839-discovery-kit-for-iot-node-with-stm32u5-series-stmicroelectronics.pdf#page=43)
+identifies `MB1551` as the board reference, `U585AI` as the mounting variant,
+`D` as the PCB revision and `01` as the assembly revision. The MCU silicon
+revision W was measured separately over SWD.
+
+The private archive outside Git contains the four full images, six partial
+reads, the original SHA-256 manifest and a verification guide. All eleven
+copied files matched their sources byte for byte. Rechecking the archive
+confirmed all ten data hashes and all six partial ranges. The original
+captures and the archive reside on different partitions of the same disk.
+A second copy on independent storage is pending. Verify it against the
+original checksums after copying.
+
+The primary image covers internal main flash from `0x08000000` through
+`0x081FFFFF` inclusive. It preserves the contents present before SensorBench
+programming. Its factory provenance and restorability remain unverified.
+The image excludes [external flash and EEPROM](https://www.st.com/en/evaluation-tools/b-u585i-iot02a.html),
+OTP, option bytes and probe firmware.
 
 ### Mac USB hub retest on 2026-12-19
 
@@ -216,7 +315,8 @@ matched the earlier direct read. These are copies of internal main flash
 only. External memory, OTP and option bytes were outside the read range.
 Restoring an image has not been tested.
 
-To repeat, set `cli` as above and use a new private directory outside Git.
+To repeat on the Mac, set `cli` as in the [macOS SWD check](#macos-swd-identification-on-2026-12-18)
+and use a new private directory outside Git.
 The `-u` operation reads from the MCU into a local file. Check each exit
 status and byte count before comparing files. Keep all images private.
 
@@ -237,29 +337,6 @@ received zero bytes in three seconds without a reset or transmitted data.
 This initial test did not establish UART data transfer. The experiment
 does not isolate the hub from cable or port effects.
 
-### Optional Windows comparison
-
-Use the same board, CN8 and, if possible, the same cable. Record the host
-OS, USB port, cable, any intervening hub and the actual COM port. This
-initial check does not require Zephyr. In native Windows PowerShell, list
-present ST devices without printing the full instance IDs.
-
-```powershell
-Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'USB\VID_0483*' } | Format-Table Status, Class, FriendlyName -AutoSize
-```
-
-Check Device Manager for unknown USB devices or driver warnings if the list
-is empty. Follow [ST's STLINK-V3 driver guidance](https://www.st.com/en/development-tools/stsw-link009.html)
-if needed. A COM port only establishes enumeration of the serial interface.
-Verify the board name and probe firmware, then repeat the SWD identity and
-capacity checks in Hot Plug mode. Compare independent reads of the same
-flash range and record byte counts, errors and whether the probe still
-responds. Keep readback files and serial numbers private.
-
-If the same board and cable work reliably on Windows, the Mac connection
-path warrants further investigation. Changing both cable and hub in a
-later test cannot isolate which change affected the result.
-
 ## Hello World on hardware
 
 **Passed on 2026-12-19.** The owner used the Mac hub connection and the
@@ -269,7 +346,8 @@ The direct command below replaced the original program. Before repeating
 it, verify the target, build and backup. Open the enumerated ST-LINK
 virtual port at 115200 8N1 before reset to capture the one-time greeting.
 
-This is the command used from the parent of `work/` with `cli` set above.
+The owner ran this command in macOS zsh from the parent of `work/` using
+the [macOS CLI path](#macos-swd-identification-on-2026-12-18).
 For subsequent tests on this setup, use `freq=1000` based on the readbacks
 below.
 
@@ -358,3 +436,65 @@ World. At 115200 8N1, capture the actual bus,
 address, register, response and verdict on the board. A pass requires a
 successful read of register `0x0F` returning `0x6B` on I2C2 at address
 `0x6B`. Do not use the simulated results as a hardware reading.
+
+## Windows build verification on 2026-12-18
+
+Both Windows builds produced the same BIN digests as the corresponding
+macOS builds. Each used a new build directory outside the repository.
+Neither image was flashed during the December 18 Windows checks.
+
+| Input | Verified on Windows 11 x64 build 26300 |
+| --- | --- |
+| Shell and version control | PowerShell 7.6.9, Git 2.53.0.windows.1, GitHub CLI 2.108.0 |
+| Host tools | CMake 4.4.4, Ninja 1.13.2, DTC 1.6.1, gperf 3.1, Wget 1.25.0, 7-Zip 26.00 |
+| Virtual environment | Python 3.12.10, west 1.5.0, pySerial 3.5. All 20 applicable base requirements passed, including windows-curses. |
+| Source | Zephyr v4.5.0, CMSIS 6 and STM32 HAL at the exact commits in [Build inputs](#build-inputs). The IMU application used SensorBench commit `f6c26a7`. |
+| Toolchain | Zephyr SDK 1.0.1, GNU Arm `arm-zephyr-eabi-gcc` 14.3.0. The installer skipped the optional Windows host tools step. Both builds located the compiler and DTC. |
+
+### Reproduce on Windows
+
+The commands below record the setup on a host with Git and 7-Zip already
+on PATH. Follow the [v4.5.0 Windows prerequisites](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/doc/develop/getting_started/index.rst).
+The existing SensorBench checkout is at `D:\CodeX\stm32-sensorbench`.
+Run each line separately in PowerShell and verify the result before moving
+on. Use the setup block only for a new workspace.
+
+```powershell
+winget install --source winget --exact Python.Python.3.12 Kitware.CMake Ninja-build.Ninja oss-winget.gperf oss-winget.dtc JernejSimoncic.Wget
+py -3.12 -m venv --prompt sensorbench-zephyr C:\sb\zephyrproject\.venv
+C:\sb\zephyrproject\.venv\Scripts\python.exe -m pip --require-virtualenv install west==1.5.0
+C:\sb\zephyrproject\.venv\Scripts\python.exe -m west init -m https://github.com/zephyrproject-rtos/zephyr --mr v4.5.0 -o=--depth=1 C:\sb\zephyrproject
+Set-Location -LiteralPath C:\sb\zephyrproject\zephyr
+..\.venv\Scripts\python.exe -m west update --narrow -o=--depth=1 cmsis_6 hal_stm32
+..\.venv\Scripts\python.exe -m pip --require-virtualenv install -r .\scripts\requirements-base.txt
+$env:Path = 'C:\sb\zephyrproject\.venv\Scripts;' + [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User') + ';' + $env:Path
+..\.venv\Scripts\python.exe -m west sdk install --version 1.0.1 --install-base C:\sb --gnu-toolchains arm-zephyr-eabi
+```
+
+For an existing workspace, start here. The PATH assignment affects the
+current PowerShell process only. It makes the virtual environment and
+newly installed tools available without changing the execution policy.
+The build commands reuse their named directories on subsequent runs.
+
+```powershell
+Set-Location -LiteralPath C:\sb\zephyrproject\zephyr
+$env:Path = 'C:\sb\zephyrproject\.venv\Scripts;' + [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User') + ';' + $env:Path
+..\.venv\Scripts\python.exe -m pip check
+..\.venv\Scripts\python.exe -m west build -b b_u585i_iot02a -d C:\sb\build\day3-hello samples\hello_world -o=-j6
+..\.venv\Scripts\python.exe -m west build -b b_u585i_iot02a -d C:\sb\build\day3-imu-id D:\CodeX\stm32-sensorbench\firmware\imu_id -o=-j6
+Get-FileHash -Algorithm SHA256 -LiteralPath C:\sb\build\day3-hello\zephyr\zephyr.bin
+Get-FileHash -Algorithm SHA256 -LiteralPath C:\sb\build\day3-imu-id\zephyr\zephyr.bin
+```
+
+| Build | Exit | Flash | RAM | BIN SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| Upstream Hello World | 0 | 17,020 B | 4,192 B | `681aea0c8f544e39fe16e7730cd381bb5e539a09bb1e0afe1eb87ef518b0c827` |
+| SensorBench IMU identity | 0 | 19,776 B | 4,360 B | `ed7c15bcaeb8f20bed65d2cde9e6abcc1cfe2d1b43279a688052a84b51d8db68` |
+
+For both builds, the CMake cache identified the expected source directory,
+compiler and SDK. Each Arm ELF contained `main` and its entry matched the
+reset vector. Decoding each HEX with `0xFF` gap fill reproduced its BIN.
+Zephyr's device tree parser confirmed USART1 at 115200 baud, I2C2,
+`ism330dhcx@6b` and PE11. These checks validate configuration and image
+generation only. Both generated runner files still request a full erase.
+No flash or reset command was run during the Windows checks.
