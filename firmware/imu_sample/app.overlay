@@ -1,0 +1,10 @@
+#include <zephyr/dt-bindings/sensor/ism330dhcx.h>
+
+&i2c2 {
+	ism330dhcx@6b {
+		accel-odr = <ISM330DHCX_DT_ODR_52Hz>;
+		gyro-odr = <ISM330DHCX_DT_ODR_52Hz>;
+		accel-range = <4>;
+		gyro-range = <500>;
+	};
+};
