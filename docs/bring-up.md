@@ -1,10 +1,11 @@
 # STM32U5 bring-up record
 
-**2026-12-16 to 2026-12-18 · B-U585I-IOT02A · [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1)**
+**2026-12-16 to 2026-12-19 · B-U585I-IOT02A · [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1)**
 
 Two clean builds of Zephyr's unmodified `samples/hello_world` produced
 identical binary and Intel HEX images on the same Mac. macOS enumerated
-ST-LINK and its virtual COM port. The sample has yet to run on this board.
+ST-LINK and its virtual COM port. The board printed Hello World after
+reset. The onboard IMU still needs a physical identity check.
 
 ## Build inputs
 
@@ -189,11 +190,54 @@ the block read, so reducing the transfer size alone did not resolve the issue.
 
 The Hello World HEX spans `0x08000000` through `0x0800427B`, covering
 three [8 KiB pages](https://www.st.com/resource/en/datasheet/stm32u585ai.pdf#page=24).
-The verified 16 KiB covers only the first two. Keep the raw readbacks
+The 16 KiB verified on December 18 covered only the first two. Keep the raw readbacks
 outside Git. See the [ST-LINK V3 troubleshooting note](https://community.st.com/stm32-mcus-60/faq-possible-communication-failure-between-stlink-v3-and-some-recent-computers-141999)
 for port selection. The root cause on this host remains unconfirmed.
 
-### Planned Windows comparison
+### Mac USB hub retest on 2026-12-19
+
+**Before flashing.** macOS placed STLINK-V3 under a USB 2.1 hub at
+480 Mbit/s. One virtual port appeared at `/dev/cu.usbmodem11303` and the
+`DIS_U585AI` volume mounted. STM32CubeProgrammer 2.24.0 reported
+B-U585I-IOT02A, probe V3J8M3, 3.30 V, ID `0x482` and revision W.
+
+| Hot Plug read, in order | SWD clock | Result |
+| --- | --- | --- |
+| Capacity at `0x0BFA07A0` | 3300 kHz | `0x0800` (2048 KiB) |
+| 16 KiB at the previous failure address `0x08004000` | 3300 kHz | Matched the same range in all full images |
+| 2 MiB at `0x08000000`, first read | 3300 kHz | 2,097,152 bytes in 7.709 s |
+| Same range, second read | 8000 kHz | 2,097,152 bytes in 4.626 s |
+| Same range, third read | 8000 kHz | 2,097,152 bytes in 4.623 s |
+| Reconnect and read capacity again | 8000 kHz | `0x0800`, probe still responsive |
+
+The times are CLI-reported read durations. All three images matched
+byte for byte and had identical SHA-256 digests. Their first 16 KiB
+matched the earlier direct read. These are copies of internal main flash
+only. External memory, OTP and option bytes were outside the read range.
+Restoring an image has not been tested.
+
+To repeat, set `cli` as above and use a new private directory outside Git.
+The `-u` operation reads from the MCU into a local file. Check each exit
+status and byte count before comparing files. Keep all images private.
+
+```sh
+"$cli" -c port=SWD mode=HOTPLUG freq=3300 -u 0x08004000 0x4000 block-4000.bin
+"$cli" -c port=SWD mode=HOTPLUG freq=3300 -u 0x08000000 0x200000 full-3300-a.bin
+"$cli" -c port=SWD mode=HOTPLUG freq=8000 -u 0x08000000 0x200000 full-8000-a.bin
+"$cli" -c port=SWD mode=HOTPLUG freq=8000 -u 0x08000000 0x200000 full-8000-b.bin
+"$cli" -c port=SWD mode=HOTPLUG freq=8000 -r16 0x0BFA07A0 0x2
+wc -c full-*.bin
+cmp full-3300-a.bin full-8000-a.bin
+cmp full-3300-a.bin full-8000-b.bin
+shasum -a 256 full-*.bin
+```
+
+The virtual port opened and closed at 115200 8N1. Passive listening
+received zero bytes in three seconds without a reset or transmitted data.
+This initial test did not establish UART data transfer. The experiment
+does not isolate the hub from cable or port effects.
+
+### Optional Windows comparison
 
 Use the same board, CN8 and, if possible, the same cable. Record the host
 OS, USB port, cable, any intervening hub and the actual COM port. This
@@ -216,15 +260,59 @@ If the same board and cable work reliably on Windows, the Mac connection
 path warrants further investigation. Changing both cable and hub in a
 later test cannot isolate which change affected the result.
 
-### Pending hardware checks
+## Hello World on hardware
 
-There is no complete backup yet. No erase, flash or option-byte write was
-requested. Boot output at 115200 8N1 and the IMU identity remain unverified.
+**Passed on 2026-12-19.** The owner used the Mac hub connection and the
+verified 17,020-byte image. The generated `build/zephyr/runners.yaml`
+selects `stm32cubeprogrammer` with `--erase`, which requests a full erase.
+The direct command below replaced the original program. Before repeating
+it, verify the target, build and backup. Open the enumerated ST-LINK
+virtual port at 115200 8N1 before reset to capture the one-time greeting.
 
-The generated `build/zephyr/runners.yaml` selects
-`stm32cubeprogrammer` with `--erase`. This Zephyr runner requests a full
-erase. Before flashing, verify the target and build directory and preserve
-any factory firmware that needs to be retained.
+This is the command used from the parent of `work/` with `cli` set above.
+For subsequent tests on this setup, use `freq=1000` based on the readbacks
+below.
+
+```sh
+"$cli" -c port=SWD mode=UR freq=8000 -w work/zephyrproject/zephyr/build/zephyr/zephyr.bin 0x08000000 incremental -v -rst
+```
+
+All three compared sectors differed. CubeProgrammer fell back to legacy
+programming, reported erasing sectors 0 through 2, printed
+`Download verified successfully` and performed a software reset.
+At 13:43:01 EST, the host received both lines on `/dev/cu.usbmodem11303`.
+
+```text
+*** Booting Zephyr OS build v4.5.0 ***
+Hello World! b_u585i_iot02a/stm32u585xx
+```
+
+This verifies board-to-host UART output after reset. Host-to-board
+commands and continuous sampling remain untested.
+
+### Independent readback after boot
+
+| Hot Plug SWD clock | Observation with Hello World installed |
+| --- | --- |
+| 8000 kHz | CLI reported 47.7793 MiB and a successful 2 MiB read. The image bytes differed from the build. |
+| 3300 kHz | CLI reported 8.75 MiB, capacity register returned `0x2300`, and a 24 KiB read differed from the build. |
+| 1000 kHz | Capacity returned `0x0800`. Two 2 MiB reads matched byte for byte (17.202 s and 17.209 s). |
+
+Both 1000 kHz captures matched the BIN through `0x0800427B`. The rest of
+page 2 was `0xFF`. Every byte from `0x08006000` to `0x081FFFFF` matched
+the pre-flash backup. Only pages 0–2 changed. Reject the two higher-speed
+captures for backup purposes. The cause of the inconsistent reads is open.
+
+To reproduce from a fresh private directory, use the same `cli` variable.
+Check the capacity, file sizes and contents even if the CLI reports success.
+
+```sh
+"$cli" -c port=SWD mode=HOTPLUG freq=1000 -r16 0x0BFA07A0 0x2
+"$cli" -c port=SWD mode=HOTPLUG freq=1000 -u 0x08000000 0x200000 full-1000.bin
+"$cli" -c port=SWD mode=HOTPLUG freq=1000 -u 0x08000000 0x200000 full-1000-repeat.bin
+wc -c full-1000*.bin
+cmp full-1000.bin full-1000-repeat.bin
+```
 
 ## IMU identity diagnostic
 
@@ -265,8 +353,8 @@ calls. All four cases produced the expected results.
 | Register returned `0x42` | Actual byte printed, identity rejected |
 | Register returned `0x6B` | Actual byte printed, identity accepted |
 
-**Hardware result pending.** First capture Hello World after reset at
-115200 8N1. Then use the diagnostic image and capture the actual bus,
+**Hardware result pending.** The diagnostic image will replace Hello
+World. At 115200 8N1, capture the actual bus,
 address, register, response and verdict on the board. A pass requires a
 successful read of register `0x0F` returning `0x6B` on I2C2 at address
 `0x6B`. Do not use the simulated results as a hardware reading.

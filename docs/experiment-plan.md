@@ -29,8 +29,9 @@ delay from the sampler while increasing the age of the received data.
 
 ## Acceptance before comparison
 
-The [board-free build and USB enumeration passed](bring-up.md).
-Boot, UART output and the remaining checks are pending.
+The board-free build, USB enumeration and [Hello World boot and UART
+output](bring-up.md#hello-world-on-hardware) passed. IMU identity and the
+remaining checks are pending.
 Save pass and failure counts, failure reasons and the corresponding inputs
 separately for offline and hardware tests.
 

@@ -7,12 +7,14 @@ measure the timing and data loss trade-offs on a real board.
 **Status — board bring-up in progress.** Two clean builds of Zephyr's Hello
 World sample produced identical firmware images on the same Mac. macOS
 detected the onboard ST-LINK probe and its virtual serial port over CN8.
-SWD identification succeeded, but USB transfers failed on all three direct
-ports tested. The [IMU identity diagnostic](firmware/imu_id/src/main.c)
-builds for the board and awaits a hardware test.
+With a USB hub connected, the board booted Zephyr v4.5.0 and printed Hello
+World over UART at 115200 8N1. Two full 2 MiB readbacks at 1000 kHz matched
+after flashing. Faster SWD reads gave inconsistent results on this setup.
+The [IMU identity diagnostic](firmware/imu_id/src/main.c) builds for the
+board and awaits a hardware test.
 See the [build steps and evidence](docs/bring-up.md) and
 [bring-up checklist](https://github.com/XiaO0o/stm32-sensorbench/issues/1).
-Board execution, IMU acquisition and performance measurements are pending.
+IMU acquisition and performance measurements are pending.
 
 ## Planned data path
 

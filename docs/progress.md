@@ -1,5 +1,17 @@
 # SensorBench 开发日志
 
+## 2026-12-19 · Day 3 续 · Mac 扩展坞复测与 Hello World 上板
+
+**当前交接点**　Mac 经扩展坞连接 CN8，Hello World 写入、复位后串口输出和两次 1000 kHz 完整读回均通过。保留现有接线，后续 SWD 优先使用 1000 kHz。串口只验证了板端发送。继续 [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1)，尚未实测 IMU 身份，不进入 Day 4。
+
+- **仓库**　复测开始时 `feat/zephyr-bringup` 与本地上游跟踪引用均为 `f6c26a7`，工作区干净。12/18 已验证该提交推送到 GitHub。本次仅在本地更新文档，未核实 Windows 端测试结果。
+- **连接与测试**　13:35–13:37（渥太华时间）USB 树显示 STLINK-V3 位于 USB 2.1 Hub 下，实际串口 `/dev/cu.usbmodem11303`。芯片 ID、容量及此前失败的 `0x08004000` 起始区间均可读。以 3300 kHz 读取一次、8000 kHz 读取两次，每份 2,097,152 字节，逐字节和 SHA-256 均一致。可与历史首块和本次第二块的独立读回对应。传输后再次连接并读取容量成功。不能单独归因于扩展坞或线材。见[复现命令与证据](bring-up.md)。
+- **本机私有备份**　工作区外层目录下的 `work/hub-check-20261219.29QY3hIu/` 在 Git 仓库外。保留 `full-3300-a.bin`、两份 8000 kHz 副本、局部读回及 `SHA256SUMS`。已用 `shasum -a 256 -c SHA256SUMS` 校验。只覆盖内部主 Flash，不含外部存储、OTP 和选项字节，未测试恢复。禁止提交备份。
+- **Hello World 烧录**　复核唯一的 B-U585I-IOT02A、芯片 ID `0x482`、启动地址 `0x08000000` 和三份备份。官方示例的 17,020 字节 BIN 与 HEX 和 Day 2 校验值一致。用户亲自在 zsh 执行[烧录命令](bring-up.md#hello-world-on-hardware)。三个目标扇区均有变化，工具从增量模式回退到常规写入，擦除第 0–2 页，替换原程序，报告 `Download verified successfully` 并软件复位。
+- **实板输出**　13:43:01 EST 在上述串口以 115200 8N1 收到 Zephyr v4.5.0 启动行和 `Hello World! b_u585i_iot02a/stm32u585xx`。已关闭监听。原始记录在外层 `work/hello-uart-20261219.Ib4xnhR3/capture.log`。
+- **烧录后只读复查**　外层 `work/hello-verify-20261219.S0f8eu9I/` 下的 `readback.bin`（8000 kHz）与 `pages-3300.bin`（3300 kHz）容量报告异常且内容不匹配，禁止用于恢复。降到 1000 kHz 后容量寄存器读到 `0x0800`。`full-1000.bin` 和 `full-1000-repeat.bin` 完全相同，开头与固件逐字节一致，第 2 页剩余部分为 `0xFF`，从 `0x08006000` 起与烧录前备份一致。高速读回异常的根因未确定。
+- **恢复会话**　在仓库根目录先运行 `git status -sb`，确认本次文档的暂存、提交和同步状态。无需重刷 Hello World。接下来复核独立构建 `work/day3-imu-id`、重新枚举并先开串口监听，说明将替换 Hello World，再由用户烧录 IMU 诊断固件，实测 I2C2 上的 `WHO_AM_I`。
+
 ## 2026-12-18 · Day 3 · 烧录前检查
 
 **当前交接点**　Day 3 进行中，暂转 Windows 做只读对照。沿用 [私有仓库的 `feat/zephyr-bringup` 分支](https://github.com/XiaO0o/stm32-sensorbench/tree/feat/zephyr-bringup) 和 [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1)。Mac 上两个固件均已编译，IMU 的四项模拟测试通过。只校验了内部 Flash 的前 16 KiB，未完成备份，未烧录，未收到实板 Hello World 输出，未实际读取 IMU 身份。先确认通信稳定和原程序保留方案。今天不进入六轴采集。
