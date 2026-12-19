@@ -37,8 +37,9 @@ The text build yielded about 55.25 Hz at a 52 Hz setting. Retain the
 nominal timing reference and investigate the offset before comparing A and B.
 The [UART v1 data frame](uart-protocol.md) and its
 [synthetic test vectors](../tests/fixtures/uart_v1/cases.json) have been
-checked offline. Streaming recovery, binary hardware transmission and
-the remaining checks are pending.
+checked offline. The [receiver tests](../results/day6/README.md) verified
+streaming recovery and CSV output with synthetic data. Binary hardware
+transmission and the remaining checks are pending.
 Save pass and failure counts, failure reasons and the corresponding inputs
 separately for offline and hardware tests.
 
