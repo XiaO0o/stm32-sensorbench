@@ -1,0 +1,5 @@
+# Direct dependencies for the Python 3.12 host tools and offline tests.
+pyserial==3.5
+numpy==2.5.5
+matplotlib==3.11.2
+pytest==9.2.0

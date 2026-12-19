@@ -1,14 +1,27 @@
 # SensorBench 开发日志
 
+## 2026-12-19 · Day 6 · Python 上位机与流式解码（进行中）
+
+- **起点**　用户提前启动本阶段。[Issue #7](https://github.com/XiaO0o/stm32-sensorbench/issues/7) 的正文已核对。用户从 `main` 创建本地分支 `feat/host-decoder`。分支起点与 GitHub 默认分支均为 `ce56691`。尚未推送此分支。
+- **环境**　用户在外层目录用 `/opt/homebrew/bin/python3.12 -m venv work/.venv-host` 创建独立环境，用 `work/.venv-host/bin/python -m pip install --only-binary=:all: -r outputs/stm32-sensorbench/host/requirements.txt` 安装依赖。Python 3.12.16、pip 26.2.2，未引入系统或 Zephyr 环境的包。四项[直接依赖](../host/requirements.txt)版本与清单相符，导入和 `python -m pip check` 通过。
+- **本地实现**　[上位机](../host/README.md)共用文件回放和串口接收逻辑。先保存原始字节，再校验帧头和 CRC。错误帧从起点后一个字节重新搜索，正常帧消耗 48 字节。超时保留残帧，断开时清空。六轴按 SI 单位导出，间隔按板端时间与连续序号计算。
+- **自动化验收**　在仓库根目录使用上位机环境运行 `python tests/uart_vectors.py` 和 `python -m pytest -q`。直接运行 `pytest -q` 初次因导入路径失败，补充 `pytest.ini` 后两个入口均为 38 项通过、0 项失败。覆盖 13 组样本、11 种指定分块、1,300 个单次切分位置、47 个截断前缀和 384 次单比特翻转。9,600 字节的回放复现原始输入和两份 CSV。
+- **合成回放**　运行 `python -m host.capture --replay tests/fixtures/uart_v1/sequence.bin --synthetic --out captures/sequence` 和 `python -m host.plot captures/sequence`。输出目录须新建。7 帧产生 6 对相邻记录，其中 2 对可用，间隔 19.231 和 50.000 ms。详见[离线报告](../results/day6/README.md)。
+- **串口模拟**　pySerial 软件回环通过。另用 Mac 伪终端跨超时发送 110 字节，在偏移 0 检出 CRC 错误，偏移 31 恢复序号 43，偏移 79 检出残帧。未打开开发板串口，未更改固件，尚无真板二进制传输结论。
+- **可视化改进**　参考 [RTSS、NSDI 和 SIGCOMM 的三张论文图](../results/day6/README.md#figure-design)，按到达顺序对齐接收事件和板端间隔，标记排除项、目标周期和长间隔。导出 300 dpi PNG 和 SVG。原始字节和样本 CSV 与改图前逐字节一致。新增两项图表测试后共 40 项通过，仍为合成回放。
+- **交接**　在仓库根目录先运行 `git status -sb`，检查 `feat/host-decoder` 的实际状态。当前变更待用户暂存、提交、推送及 PR 审查。完成后停在 Day 6。
+
 ## 2026-12-19 · Day 5 · UART 二进制数据帧与离线样本
 
-**当前交接点**　[Issue #5](https://github.com/XiaO0o/stm32-sensorbench/issues/5) 已创建，用户从 `main` 的 `4850abc` 创建了 `feat/uart-protocol`。已完成[英文协议](uart-protocol.md)、[样本清单](../tests/fixtures/uart_v1/cases.json)和[离线检查脚本](../tests/uart_vectors.py)。本轮修改仍在本地。未修改或烧录实板固件，Day 4 原始记录未变。
+**已验收**　用户从 `main` 的 `4850abc` 创建了 `feat/uart-protocol`。已完成[英文协议](uart-protocol.md)、[样本清单](../tests/fixtures/uart_v1/cases.json)和[离线检查脚本](../tests/uart_vectors.py)。未修改或烧录实板固件。
 
 - **帧格式**　建议的 v1 数据帧为 48 字节，6 字节头、40 字节载荷、2 字节 CRC。多字节整数为小端序。载荷依次为 32 位启动标识、32 位序号、64 位 MCU 微秒时间戳和六个有符号 32 位轴值，轴值以 SI 单位的百万分之一编码。比较时保留连续序号的大间隔，排除跨启动、重连、缺帧和时间异常的间隔。
 - **预算**　从 Day 4 三个实验窗口取 1,656 行含 CRLF 的记录，均值 75.36 字节。115200 8N1 和标称 52 Hz 下，文本理论占用 34.02%，二进制理论占用 21.67%。未测二进制传输性能。
 - **离线验收**　在 Git 根目录运行 `python3 tests/uart_vectors.py`。13 份合成二进制样本重建后逐字节相同。正常帧的 CRC 为 `0xFAA8`，线上字节为 `A8 FA`。Python 标准库、逐位算法和本机编译的 Zephyr v4.5.0 `crc16_itu_t` 结果一致。仓库外临时 C 测试在 `work/day5-offline.s5wk4cHR/`，主机适配头处理了 Clang 的 `__weak` 宏冲突。校验覆盖区及 CRC 字段逐位翻转共 368 次，均检出。临时副本中单字节损坏和错误的时间间隔预期均触发检查失败。
 - **边界**　11 组分块方案已核对长度。整文件样本验证不能代替流式解码测试。Day 6 再按清单逐块送入解码器，验证重同步、事件和 CSV。Day 4 的 55.25 Hz 偏差仍待排查。
-- **恢复会话**　先在仓库根目录运行 `git status -sb`，核对本地与远程状态。继续当前 Issue 和分支，检查暂存文件、提交、推送、创建并审查 PR，合并由用户决定。停在 Day 5。
+- **最终同步**　[PR #6](https://github.com/XiaO0o/stm32-sensorbench/pull/6) 已合并，[Issue #5](https://github.com/XiaO0o/stm32-sensorbench/issues/5) 已关闭。Mac 的 `main` 快进至 [ce56691](https://github.com/XiaO0o/stm32-sensorbench/commit/ce56691be7517d91abb566a9611897cefe4f46cb)，与 GitHub 一致。文件树与审查过的 `f071e72` 相同。
+- **离线复测**　合并后运行 `python3 -B tests/uart_vectors.py`，13 组样本、参考帧和 CRC 校验值均通过。审查时在临时副本中检查 47 个截断位置、384 个单比特翻转后接续正常帧的恢复情况，以及 4 个时间边界用例，均通过。以上为整文件测试。
+- **回归检查**　固件和 `results/day4` 与 `4850abc` 一致。在 `results/day4` 下运行 `shasum -a 256 -c SHA256SUMS` 和 `python3 -B check.py`，4 份文件校验通过，三个窗口各 552 条记录，复算仍约 55.25 Hz。
 
 ## 2026-12-19 · Day 4 · 52 Hz 六轴采集
 

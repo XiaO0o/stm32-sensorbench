@@ -3,7 +3,8 @@
 [Issue #5](https://github.com/XiaO0o/stm32-sensorbench/issues/5) defines
 one 48-byte IMU data frame for both firmware variants. The examples are
 synthetic. The [Day 4 firmware](../firmware/imu_sample/README.md) still
-outputs text. Hardware transmission and the streaming decoder are pending.
+outputs text. The [streaming receiver](../host/README.md) has passed
+[offline checks](../results/day6/README.md). Hardware binary transmission is pending.
 
 ## Wire layout
 
@@ -179,8 +180,8 @@ synthetic `.bin` file. Offsets are zero-based. `frames` lists
 `[offset, seq]` for every structurally valid frame, including duplicates.
 `bad_header`, `bad_crc` and `incomplete` list rejected or unfinished
 candidate offsets. Missing lists are empty. Each `chunks` entry gives
-successive read sizes for a future streaming test. The offline checker
-checks their lengths, not a live parser. `events` labels the sequence
+successive read sizes for the [streaming tests](../tests/test_decoder.py).
+The fixture checker only checks chunk lengths. `events` labels the sequence
 history and `eligible_us` lists `[later_offset, delta_us]` for timing cases.
 
 | Fixture | Expected observation |
