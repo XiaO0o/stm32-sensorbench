@@ -7,7 +7,8 @@ identical binary and Intel HEX images on the same Mac. macOS enumerated
 ST-LINK and its virtual COM port, but USB transfers failed on three ports.
 Windows returned four identical 2 MiB internal flash images over SWD.
 On December 19, the board printed Hello World after a reset with the Mac
-connected through a USB hub. The IMU identity check is pending.
+connected through a USB hub. The [IMU identity check](#imu-hardware-result)
+also passed. Post-boot SWD reads remain inconsistent.
 
 ## Build inputs
 
@@ -431,11 +432,70 @@ calls. All four cases produced the expected results.
 | Register returned `0x42` | Actual byte printed, identity rejected |
 | Register returned `0x6B` | Actual byte printed, identity accepted |
 
-**Hardware result pending.** The diagnostic image will replace Hello
-World. At 115200 8N1, capture the actual bus,
-address, register, response and verdict on the board. A pass requires a
-successful read of register `0x0F` returning `0x6B` on I2C2 at address
-`0x6B`. Do not use the simulated results as a hardware reading.
+### IMU hardware result
+
+**Passed on 2026-12-19 at 14:17:14 EST.** The Mac detected one
+B-U585I-IOT02A on the hub. Before programming, the capacity register
+returned `0x0800` (2048 KiB) at 1000 kHz. The diagnostic devicetree
+placed `ism330dhcx@6b` on I2C2. The image matched the SHA-256 above.
+
+This command replaces Hello World. Verify the target, backup and build
+first. Start listening at 115200 8N1 on the enumerated ST-LINK virtual
+port before resetting the board. From the parent of `work/`, with the
+[macOS CLI path](#macos-swd-identification-on-2026-12-18) set in zsh,
+the owner ran the following command.
+
+```sh
+"$cli" -c port=SWD mode=UR freq=1000 -w work/day3-imu-id/zephyr/zephyr.bin 0x08000000 incremental -v -rst
+```
+
+CubeProgrammer reported that all compared sectors differed, fell back
+to legacy programming and erased sectors 0–2. It wrote 19,776 bytes,
+reported `Download verified successfully` and performed a software reset.
+The host received these lines on `/dev/cu.usbmodem11303`.
+
+```text
+*** Booting Zephyr OS build v4.5.0 ***
+ISM330DHCX I2C2 addr=0x6B reg=0x0F
+WHO_AM_I=0x6B expected=0x6B
+PASS: ISM330DHCX identity matched
+```
+
+The first `0x6B` selects the device. The driver successfully read one byte
+from register `0x0F` and the returned value matched the expected ID.
+This check did not exercise acceleration, angular velocity, data-ready
+interrupts or sample timing.
+
+### IMU readback comparison
+
+With the same diagnostic installed, the Mac read the first three flash
+pages at 1000 kHz over the same USB hub. Both commands reported a
+successful transfer of 24,576 bytes. Only one capture passed comparison.
+
+| Connection mode | Reported capacity | First 19,776 bytes | Remaining 4,800 bytes |
+| --- | --- | --- | --- |
+| Hot Plug after boot | 899 KiB | Mismatch against BIN | Not all `0xFF` |
+| Under Reset | 2 MiB | Byte-for-byte match | All `0xFF` |
+
+Reject the Hot Plug capture for backup purposes. Separate Hot Plug reads
+of the capacity register returned `0xF383` at actual SWD clocks of 200,
+1000 and 3300 kHz, in conflict with the pre-flash value of `0x0800`.
+The earlier matching 2 MiB reads used Hello World. This comparison
+covered only the first three pages and does not establish the root cause.
+
+To repeat, listen on the enumerated port at 115200 8N1. Use the
+[macOS CLI path](#macos-swd-identification-on-2026-12-18) and a fresh
+private directory outside Git. The second command resets the target.
+Neither command programs flash.
+
+```sh
+"$cli" -c port=SWD mode=HOTPLUG freq=1000 -u 0x08000000 0x6000 pages.bin
+"$cli" -c port=SWD mode=UR freq=1000 -u 0x08000000 0x6000 pages-ur.bin -rst
+```
+
+At 14:21:06 EST, the second boot produced the same four UART lines as
+the first, including `WHO_AM_I=0x6B expected=0x6B`. Both observed boots
+passed the identity check. The UART timestamps came from the host.
 
 ## Windows build verification on 2026-12-18
 

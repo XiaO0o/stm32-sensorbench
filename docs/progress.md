@@ -1,8 +1,8 @@
 # SensorBench 开发日志
 
-## 2026-12-19 · Day 3 续 · Mac 扩展坞复测与 Hello World 上板
+## 2026-12-19 · Day 3 续 · Mac 扩展坞复测、Hello World 与 IMU 身份验证
 
-**当前交接点**　Mac 经扩展坞连接 CN8，Hello World 写入、复位后串口输出和两次 1000 kHz 完整读回均通过。保留现有接线，后续 SWD 优先使用 1000 kHz。串口只验证了板端发送。继续 [Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1)，尚未实测 IMU 身份，不进入 Day 4。
+**当前交接点**　Day 3 硬件验收通过。Mac 经扩展坞连接 CN8，板上现为 IMU 诊断程序。两次启动均读到正确身份码。1000 kHz 下复位连接的前三页读回通过，热连接异常原因未定。[Issue #1](https://github.com/XiaO0o/stm32-sensorbench/issues/1) 的五项要求已有证据，Issue 仍开放。待同步最新记录并完成 PR 流程。未开始 Day 4。
 
 - **仓库**　复测开始时 `feat/zephyr-bringup` 与本地上游跟踪引用均为 `f6c26a7`，工作区干净。12/18 已验证该提交推送到 GitHub。首次推送被拒后，用户执行 `git fetch origin`，确认 Windows 记录 `42e5175` 和 Mac 验收记录 `a7d6750` 均基于 `f6c26a7`。Windows 实测数据来自 12/18 的提交。用户执行合并后，已在工作区整合两份文档的四处冲突。换机时先检查远程分支，避免用过期的本地跟踪引用判断同步状态。
 - **连接与测试**　13:35–13:37（渥太华时间）USB 树显示 STLINK-V3 位于 USB 2.1 Hub 下，实际串口 `/dev/cu.usbmodem11303`。芯片 ID、容量及此前失败的 `0x08004000` 起始区间均可读。以 3300 kHz 读取一次、8000 kHz 读取两次，每份 2,097,152 字节，逐字节和 SHA-256 均一致。可与历史首块和本次第二块的独立读回对应。传输后再次连接并读取容量成功。不能单独归因于扩展坞或线材。见[复现命令与证据](bring-up.md)。
@@ -10,7 +10,11 @@
 - **Hello World 烧录**　复核唯一的 B-U585I-IOT02A、芯片 ID `0x482`、启动地址 `0x08000000` 和三份备份。官方示例的 17,020 字节 BIN 与 HEX 和 Day 2 校验值一致。用户亲自在 zsh 执行[烧录命令](bring-up.md#hello-world-on-hardware)。三个目标扇区均有变化，工具从增量模式回退到常规写入，擦除第 0–2 页，替换原程序，报告 `Download verified successfully` 并软件复位。
 - **实板输出**　13:43:01 EST 在上述串口以 115200 8N1 收到 Zephyr v4.5.0 启动行和 `Hello World! b_u585i_iot02a/stm32u585xx`。已关闭监听。原始记录在外层 `work/hello-uart-20261219.Ib4xnhR3/capture.log`。
 - **烧录后只读复查**　外层 `work/hello-verify-20261219.S0f8eu9I/` 下的 `readback.bin`（8000 kHz）与 `pages-3300.bin`（3300 kHz）容量报告异常且内容不匹配，禁止用于恢复。降到 1000 kHz 后容量寄存器读到 `0x0800`。`full-1000.bin` 和 `full-1000-repeat.bin` 完全相同，开头与固件逐字节一致，第 2 页剩余部分为 `0xFF`，从 `0x08006000` 起与烧录前备份一致。高速读回异常的根因未确定。
-- **恢复会话**　在仓库根目录先运行 `git status -sb`，确认本次文档的暂存、提交和同步状态。无需重刷 Hello World。接下来复核独立构建 `work/day3-imu-id`、重新枚举并先开串口监听，说明将替换 Hello World，再由用户烧录 IMU 诊断固件，实测 I2C2 上的 `WHO_AM_I`。
+- **GitHub 同步**　用户完成合并和推送，已通过 `git ls-remote` 确认 `feat/zephyr-bringup` 与本地同为 `f275a70`，包含 Mac 和 Windows 的先前记录。以下 IMU 实测记录在该提交之后产生。
+- **IMU 实测**　核对 `work/day3-imu-id` 的板型、设备树、BIN、HEX 和 SHA-256，用户按[验收记录](bring-up.md#imu-hardware-result)执行烧录。1000 kHz 复位下连接（Under Reset）写入 19,776 字节并校验成功。14:17:14 EST 在 `/dev/cu.usbmodem11303` 以 115200 8N1 收到 I2C2 地址 `0x6B`、寄存器 `0x0F`、实测值 `0x6B` 和 PASS。监听已关闭。外层 `work/imu-uart-20261219.XvbU4J9f/capture.log` 保留带时间戳的串口记录。未测试六轴数据、采样率或中断。
+- **IMU 启动后 SWD 复查**　1000 kHz 热连接报告 899 KiB，前三页读回与固件不匹配。外层 `work/imu-verify-20261219.1MupBeSr/pages.bin` 仅用于排查，禁止恢复。实际 200、1000、3300 kHz 下容量寄存器均读到 `0xF383`，与烧录前的 `0x0800` 不同。此前两次 1000 kHz 读回通过仅适用于当时的 Hello World 测试。
+- **复位下连接对照**　用户按[对照命令](bring-up.md#imu-readback-comparison)以 1000 kHz 读取前三页并复位，未重刷。容量报告为 2 MiB。同目录 `pages-ur.bin` 共 24,576 字节，前 19,776 字节与诊断 BIN 逐字节相同，余下 4,800 字节均为 `0xFF`。本次没有读回其余页。14:21:06 EST 再次启动，四行串口输出与首次相同，两次身份读取均通过。第二份日志位于外层 `work/imu-retest-20261219.XjWhLL3W/capture.log`，监听已关闭。
+- **恢复会话**　在仓库根目录先运行 `git status -sb`，核对最新验收文档和 GitHub 同步状态。无需重刷。使用现有 `feat/zephyr-bringup` 分支完成文档提交、推送和 PR，先核实是否已有 PR。合并由用户决定并执行。停在 Day 3。
 
 ## 2026-12-18 · Day 3 · Windows 工具链和两份镜像验证通过
 
