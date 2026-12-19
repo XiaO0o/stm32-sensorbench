@@ -12,6 +12,12 @@ captured three [10-second motion windows](results/day4/README.md).
 The MCU observed about 55.25 Hz with both channels configured for 52 Hz.
 The rate difference remains open. The A/B comparison is pending.
 
+The [UART v1 specification](docs/uart-protocol.md) defines a 48-byte
+data frame. Verify the [synthetic fixtures](tests/fixtures/uart_v1/cases.json)
+offline with `python3 tests/uart_vectors.py` from the repository root.
+The hardware logs above still use text. Binary transmission and the
+streaming host decoder remain untested.
+
 Both images passed programming verification. In a separate
 [SWD comparison](docs/bring-up.md#imu-readback-comparison), the diagnostic
 matched the readback under reset. Hot Plug returned inconsistent data
@@ -37,7 +43,7 @@ Python host -> raw capture -> CRC validation -> CSV -> timing plots
 ```
 
 The host will send `START`, `STOP` and `STATUS` over the same link. Debug text
-must stay off the binary stream. Firmware will use Zephyr's sensor driver.
+must stay off the binary stream. The six-axis firmware uses Zephyr's sensor driver.
 Project work covers acquisition, the two transmit paths, framing, error
 counters, Python decoding and automated tests. The host tools will use
 pyserial, pytest, NumPy and Matplotlib.

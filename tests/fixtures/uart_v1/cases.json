@@ -1,0 +1,41 @@
+{
+  "valid": {
+    "frames": [[0, 42]],
+    "chunks": [[48], [1, 47], [5, 1, 40, 1, 1], [47, 1]]
+  },
+  "joined": {
+    "frames": [[0, 42], [48, 43]],
+    "chunks": [[96], [49, 47], [1, 46, 2, 47]]
+  },
+  "truncated": {"frames": [], "incomplete": [0]},
+  "cut_then_good": {
+    "frames": [[31, 43]],
+    "bad_crc": [0],
+    "chunks": [[31, 48], [32, 16, 31]]
+  },
+  "bad_crc": {"frames": [], "bad_crc": [0]},
+  "bad_then_good": {"frames": [[48, 43]], "bad_crc": [0]},
+  "bad_length": {"frames": [[48, 43]], "bad_header": [0]},
+  "noise": {"frames": [[3, 42]], "chunks": [[4, 47]]},
+  "embedded_sync": {"frames": [[0, 42], [48, 43]], "chunks": [[23, 1, 72]]},
+  "sequence": {
+    "frames": [[0, 42], [48, 43], [96, 45], [144, 45], [192, 44], [240, 46], [288, 47]],
+    "events": ["start", "next", "gap:1", "duplicate", "late", "next", "next"],
+    "eligible_us": [[48, 19231], [288, 50000]]
+  },
+  "wrap": {
+    "frames": [[0, 4294967295], [48, 0]],
+    "events": ["start", "next"],
+    "eligible_us": [[48, 19231]]
+  },
+  "reboot": {
+    "frames": [[0, 42], [48, 0], [96, 1]],
+    "events": ["start", "restart", "next"],
+    "eligible_us": [[96, 19231]]
+  },
+  "time_back": {
+    "frames": [[0, 42], [48, 43]],
+    "events": ["start", "clock_discontinuity"],
+    "eligible_us": []
+  }
+}
