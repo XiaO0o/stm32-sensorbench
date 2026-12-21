@@ -1,0 +1,22 @@
+{
+  "source": {
+    "kind": "serial",
+    "name": "/dev/cu.usbmodem11303",
+    "baud": 115200,
+    "framing": "8N1",
+    "requested_seconds": 15.0
+  },
+  "protocol": "UART v1",
+  "run_id": "stress-b",
+  "counts": {
+    "raw_bytes": 19968,
+    "frames": 416,
+    "bad_header": 0,
+    "bad_crc": 0,
+    "incomplete": 0,
+    "eligible": 312,
+    "excluded": 103,
+    "missing_seq": 412
+  },
+  "complete": true
+}

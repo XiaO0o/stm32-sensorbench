@@ -1,8 +1,22 @@
 # SensorBench 开发日志
 
-## 2026-12-20 · Day 7 · A 版单线程采集与同步发送（实板功能验收通过）
+## 2026-12-20 · Day 8 · B 版采集与发送分线程（实板功能验收通过）
 
-- **起点**　[Issue #9](https://github.com/XiaO0o/stm32-sensorbench/issues/9) 已核对。用户从 `main` 的 `5606f47` 创建 `feat/sync-imu`。新增[独立应用](../firmware/imu_stream/README.md)，保留原 Day 4 文本固件。当前变更尚未提交。
+- **起点**　用户提前开始 Day 8，创建 [Issue #11](https://github.com/XiaO0o/stm32-sensorbench/issues/11)，从已核验的 `main`（`4f56010`）创建 `feat/queued-imu`。
+- **实现**　[A、B 共用采集、编码和发送函数](../firmware/imu_stream/README.md)。默认构建 A。B 主线程优先级 0，发送线程优先级 1，栈 1,024 B。两路就绪后读取，fetch 成功后立即打 MCU 时间戳，编码前分配序号。4 × 48 B 队列按值复制，`K_NO_WAIT` 入队，队满只丢新帧，序号不回收。只由采集线程更新接收进队计数、丢弃计数和缓冲峰值。等待中的发送线程可直接接收数据，峰值可能为 0。
+- **构建**　Zephyr v4.5.0、SDK 1.0.1。按[构建命令](../firmware/imu_stream/README.md#build-and-check)分别构建 `work/day8-imu-a`、`work/day8-imu-b`、`work/day8-imu-stress`。Flash / RAM 分别为 25,020 / 6,920、25,696 / 8,320、25,752 / 8,336 B。正常 B 增加 1,400 B RAM，含栈 1,024 B、帧缓冲 192 B、线程对象 128 B、队列对象 40 B、计数器 12 B，其余差额 4 B。A 的 BIN、HEX 与 Day 7 一致。三套设备树相同，ELF、HEX、BIN 和填充复核通过。B 和压力版各独立重建一次，BIN、HEX 一致。
+- **BIN SHA-256**　正常 B 为 `1d6d9067333d4a13b7a83fe8f4ffee17501b7173a720c3da64da8be06f4be27e`。压力版为 `9055987625887e375d2c72da1a07a9f2ea3e358c898d8fe0bfad50b897cb97c1`。
+- **离线测试**　QEMU Cortex-M3 上 3 项编码测试和 3 项队列测试通过。两批各 8 次模拟入队，每批先保留 4 帧再丢 4 帧，排空后可继续入队。另验复制、环形槽位复用和等待线程直接接收。主机依赖检查、13 组协议样本、40 项 pytest 和 Day 7 回放通过。Day 7 源文件哈希按原提交核对。
+- **实板预检**　STLINK-V3 V3J8M3，单块 B-U585I-IOT02A。原 Flash 备份校验通过。烧录前在 `/dev/cu.usbmodem11303` 监听 A 版约 2 秒，启动标识 1921926417，先出现序号 1791–1793，偏移 168 处 CRC 错误，随后 592527–592636 连续，末尾有截断。保留于仓库外 `work/day8-hardware.79MXVdEm/before-b`。跨未监听时段的跳号不可直接归因于串口丢包。
+- **实板压力测试**　用户烧录压力版，复位下 1000 kHz 写入 25,752 B、校验和复位成功。串口录制 15 秒，启动标识 2258630279，接收 416 帧、104 批，103 处各缺 4 个序号，CRC 错误为 0。录制后暂停读取 RAM，随后恢复。开机累计读取 2,325 次，成功入队 1,164 帧、丢新帧 1,161 次、已发送 1,160 帧、余 4 帧，峰值 4。Hot Plug 容量异常，已核对 RAM 参考值和队列结构。回放原始字节和两份 CSV 一致，[压力报告和复核脚本](../results/day8/stress/README.md)已保存。
+- **正常 B 实板验收**　首次命令漏写一层路径，zsh 未启动工具。修正后用户用 CubeProgrammer 复位下 1000 kHz 写入 `work/day8-imu-b` 的 25,696 B 镜像，校验、复位成功。压力开关已关闭。运行 `python -m host.capture --port /dev/cu.usbmodem11303 --seconds 15 --out captures/new-b`（现场数据在仓库外 `work/day8-hardware.79MXVdEm/normal-b`）。启动标识 1539691378。39,755 字节中有 10 个未同步前导字节，序号 908–1735 的 828 帧完整，末尾保留单字节同步前缀。无 CRC 错误、缺号或排除间隔。板端跨度 14.9671 秒，827 个间隔，均值 18.09807 ms，观测频率 55.25452 Hz。相对 52 Hz 标称周期的绝对误差 P95 和最大值均为 1.93077 ms，无超过 2T 的间隔。
+- **板端核对**　关闭串口后暂停读取 RAM，已恢复运行。开机至检查时读取、接收和完成发送各 2,083 次，读取错误、转换失败、发送超时、队列丢弃和缓冲峰值均为 0。与等待线程直接接收的路径一致。累计计数与录制窗口分开报告。
+- **复现**　按[英文报告](../results/day8/README.md#reproduce-the-checks)回放正常和压力两组数据，运行 `python results/day8/check.py captures/day8`。两组原始字节、各自的两份 CSV 和计数均复核一致，重复生成 PNG 和 SVG 一致。另在临时副本中分别修改正常组 CSV 和压力组原始文件，均触发校验失败。11 个固件构建输入、13 组样本和 40 项 pytest 复测通过。
+- **交接**　先在仓库根目录运行 `git status -sb` 和 `git diff --cached --stat`，核对实际提交、推送和 PR 状态，按 Issue #11 完成同步。开发板保留正常 B。只做了功能检查，未开始 Day 9 控制协议或 Day 10 正式 A/B 对比。
+
+## 2026-12-20 · Day 7 · A 版单线程采集与同步发送（已验收）
+
+- **起点**　[Issue #9](https://github.com/XiaO0o/stm32-sensorbench/issues/9) 已核对。用户从 `main` 的 `5606f47` 创建 `feat/sync-imu`。新增[独立应用](../firmware/imu_stream/README.md)，保留原 Day 4 文本固件。
 - **设计**　两路数据就绪后读取，板端在 fetch 成功后立即打时间戳，完整样本先编号再编码。固定 48 字节，使用小端序和软件 CRC。关闭控制台和日志。主线程逐字节轮询发送，最后检查 TC。5 ms 超时只适用于最后的 TC 检查。调试计数器和频率修正寄存器读数留在 RAM。
 - **离线验收**　Zephyr v4.5.0、SDK 1.0.1、west 1.5.0。用 `west build -b qemu_cortex_m3` 和 `west build -t run` 运行 Ztest，参考帧、字段边界和溢出拒绝共 3 项通过。此处没有模拟真实传感器或 USART1。
 - **构建**　在 Zephyr 源码根目录运行 `west build -b b_u585i_iot02a -d ../../day7-imu-a ../../../outputs/stm32-sensorbench/firmware/imu_stream`。Flash 24,044 B，RAM 6,912 B。独立重建 BIN、HEX 一致。最初直接比较 ELF 段发现 8 字节差异，逐节检查确认 24,036 个装载字节一致，另有两处各 4 字节按构建参数填充 0xFF。入口与复位向量一致。BIN SHA-256 为 `d22363f2adf03a0b844aaae3534d31176fba92567a6100a1d534ad747d4ce369`。
@@ -13,7 +27,7 @@
 - **实板复验**　用户写入修订版，CubeProgrammer 报告擦除扇区 0–3、25,020 B 写入校验和软件复位成功。运行 `python -m host.capture --port /dev/cu.usbmodem11303 --seconds 15 --out captures/sync-a-v2`（现场输出目录在仓库外）。[实测报告和复现步骤](../results/day7/README.md)保留首轮失败摘要及本次原始字节。39,745 字节中有 828 个完整帧，同次启动序号 941–1768，板端跨度 14.9665 s。CRC 错误、坏帧头、缺号、排除间隔和超过 2T 的长间隔均为 0。偏移 39,744 只有同步前缀 0xA5，计 1 次截断。
 - **诊断限制**　关闭串口后短暂停核，核对 RAM 与本版 ELF，读取后恢复运行。累计读取、完成发送各 2,173 次，读错、转换失败、TC 超时和总线恢复尝试均为 0。不能将启动以来的计数当作采集窗口计数。此次启动未触发恢复，尚无真实故障下恢复成功的证据。
 - **时序与回放**　827 个间隔，均值 18.09734 ms，对应 55.25674 Hz。频率修正值 +40，按 ST 公式估算 55.21109 Hz。保留 52 Hz 比较基准，尚未独立测量时钟。用 `python -m host.capture --replay results/day7/raw.bin --out captures/day7-replay` 和 `python results/day7/check.py captures/day7-replay` 复核。原始字节、两份 CSV 和计数相符。另用独立解析逐帧核对 CRC、六轴、时间戳和序号。依赖检查、13 组样本和 40 项 pytest 通过。
-- **交接**　先运行 `git status -sb` 和 `git diff --cached --stat`，以实际 Git 历史核对暂存、提交、推送和 PR 进度。按 Issue #9 完成同步，用户决定是否合并。尚未实施队列、延迟注入或正式 A/B 试验。停在 Day 7。
+- **最终同步**　用户提交并推送 `42b1852`，合并 [PR #10](https://github.com/XiaO0o/stm32-sensorbench/pull/10)，[Issue #9](https://github.com/XiaO0o/stm32-sensorbench/issues/9) 已关闭。Mac 的 main 快进至 [4f56010](https://github.com/XiaO0o/stm32-sensorbench/commit/4f560107d26a9b4b1dc75f1ae6dd384a548a3d42)，与 GitHub 一致。主分支重建的 BIN、HEX 与实测版本一致。QEMU 3 项、13 组协议样本和 40 项 pytest 通过。回放原始数据、两份 CSV 和图表逐字节一致。审查时只在副本中翻转一位，检出 CRC 错误并恢复后续帧。
 
 ## 2026-12-19 · Day 6 · Python 上位机与流式解码（已验收）
 

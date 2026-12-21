@@ -1,8 +1,9 @@
-# Firmware A · synchronous UART acquisition
+# IMU streaming · synchronous A and queued B
 
 [Issue #9](https://github.com/XiaO0o/stm32-sensorbench/issues/9) covers the
 first binary sender for the B-U585I-IOT02A. The [text application](../imu_sample/README.md)
-remains available as a separate build.
+remains available as a separate build. [Issue #11](https://github.com/XiaO0o/stm32-sensorbench/issues/11)
+adds a dedicated UART thread. Both builds use the same acquisition code.
 
 ## Data path
 
@@ -26,9 +27,34 @@ the output. The IMU axes stay in native XYZ order.
 USART1 uses 115200 8N1. The console, boot banner, printk and logs are off.
 The [Zephyr STM32 driver](https://github.com/zephyrproject-rtos/zephyr/blob/v4.5.0/drivers/serial/uart_stm32.c#L807-L852)
 waits until it can write each byte. After the last write, the sender checks
-the STM32 transmission-complete flag before polling the IMU again. The
+the STM32 transmission-complete flag. In A, acquisition waits for this check.
+In B, the UART thread does the waiting. The
 5 ms timeout covers only this final check. The byte writes themselves are
 blocking. Local completion cannot confirm reception at the host.
+
+## Queued transmission
+
+The main thread (preemptive priority 0) polls, fetches, timestamps, numbers
+and encodes each sample. It calls [frame_queue_put](src/frame_queue.c)
+with a complete 48-byte frame. Zephyr copies the bytes, so the producer
+can reuse its buffer immediately. A full FIFO returns `-ENOMSG` with
+`K_NO_WAIT`. The incoming frame is discarded and its sequence number
+remains consumed. The four older frames retain their order.
+
+The sender (preemptive priority 1, 1,024-byte stack) waits on the queue
+with `K_FOREVER`. It owns USART1 and the send and timeout counters.
+Only the producer writes the read and queue counters. The single-core
+priority order lets it sample queue depth after each put before the sender
+can run. A waiting sender may receive a frame directly, so even a busy
+stream can have a peak buffered depth of zero. The queue stores at most
+192 bytes of payload, excluding the frame already held by the sender.
+
+`stats.queue` tracks accepted frames, dropped frames and peak buffered
+depth. For a settled snapshot before counter wrap, expect
+`reads = conversion_errors + accepted + dropped`. An accepted frame
+may still be buffered or in flight. Only compare accepted with
+`sent + tx_timeouts` after draining. The debugger fields are volatile
+for visibility. They do not synchronize threads or form an atomic snapshot.
 
 ## Build and check
 
@@ -38,27 +64,45 @@ the Zephyr virtual environment active. These commands use the layout
 where the repository is under `outputs/stm32-sensorbench`.
 
 ```sh
-west build -b qemu_cortex_m3 -d ../../day7-frame-test ../../../outputs/stm32-sensorbench/tests/imu_frame
-west build -d ../../day7-frame-test -t run
+west build -b qemu_cortex_m3 -d ../../day8-frame-test ../../../outputs/stm32-sensorbench/tests/imu_frame
+west build -d ../../day8-frame-test -t run
 ```
 
 The [Ztest suite](../../tests/imu_frame/src/main.c) builds the same C encoder
 with Zephyr's software CRC. It compares all 48 bytes with the checked-in
 [golden frame](../../tests/fixtures/uart_v1/valid.bin) and checks integer
-limits and overflow. Expect three passes and `PROJECT EXECUTION SUCCESSFUL`.
+limits and overflow. The [queue tests](../../tests/imu_frame/src/queue.c)
+check frame copying, FIFO slot reuse, a waiting receiver, exact drops
+and ordering after draining. Expect six passes and `PROJECT EXECUTION SUCCESSFUL`.
 Exit QEMU with Ctrl+A followed by X. The emulated board does not exercise
 the STM32 peripherals.
 
 ```sh
-west build -b b_u585i_iot02a -d ../../day7-imu-a-v2 ../../../outputs/stm32-sensorbench/firmware/imu_stream
-shasum -a 256 ../../day7-imu-a-v2/zephyr/zephyr.bin
+west build -b b_u585i_iot02a -d ../../day8-imu-a ../../../outputs/stm32-sensorbench/firmware/imu_stream
+west build -b b_u585i_iot02a -d ../../day8-imu-b ../../../outputs/stm32-sensorbench/firmware/imu_stream -- -DEXTRA_CONF_FILE=queued.conf
+west build -b b_u585i_iot02a -d ../../day8-imu-stress ../../../outputs/stm32-sensorbench/firmware/imu_stream -- '-DEXTRA_CONF_FILE=queued.conf;stress.conf'
+shasum -a 256 ../../day8-imu-{a,b,stress}/zephyr/zephyr.bin
 ```
 
 Inspect `zephyr.dts`, `.config`, the ELF entry and the BIN before flashing.
-The test image and STM32 image target different processors. Only the
-`day7-imu-a-v2` build above is for the physical board. The directory
-suffix distinguishes the startup fix from the first local image. Both
-use UART v1.
+Keep the three board builds in separate directories to isolate cached
+configuration. The default build is A. Only B and its stress build enable
+`CONFIG_SENSORBENCH_QUEUED`. Verify that `CONFIG_SENSORBENCH_QUEUE_STRESS`
+is off for normal B. Never flash the QEMU image to the STM32.
+
+## Overflow check
+
+The stress image gates the sender with a binary semaphore. Every eight
+enqueue attempts release one batch of four dequeues. The producer
+never waits on the semaphore. If the queue drains before the next offer
+and there are no other errors, the expected trace starts with
+`0 1 2 3 | 8 9 10 11 | 16 17 18 19`. Each complete batch adds four
+accepts and four drops. Check the actual counters and frame order before
+attributing any gaps. A capture may start or end mid-batch. Preserve all
+bytes, split by boot and exclude intervals across gaps.
+
+Use this image only for overload validation. Its deliberate drops are
+separate from the normal capture and the planned comparison trials.
 
 ## Startup recovery
 
@@ -96,4 +140,5 @@ port. Preserve raw bytes and capture at least ten seconds of increasing
 MCU time within one boot. Check error offsets, sequence continuity and
 valid timing pairs. Replay the saved bytes and compare both CSV files.
 This functional check is separate from the [A/B trials](../../docs/experiment-plan.md).
-See the [hardware report and replay commands](../../results/day7/README.md).
+See the [Day 7 baseline](../../results/day7/README.md) and
+[Day 8 queue measurements and replay commands](../../results/day8/README.md).

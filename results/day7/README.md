@@ -75,19 +75,24 @@ rule out sensor updates missed before a fetch.
 
 ## Reproduce
 
+The [firmware input hashes](firmware.sha256) describe the
+[original A source tree](https://github.com/XiaO0o/stm32-sensorbench/tree/4f560107d26a9b4b1dc75f1ae6dd384a548a3d42).
+Run `shasum -a 256 -c results/day7/firmware.sha256` in that checkout for
+source verification. Later revisions share source between A and B.
+
 From the Git root with the [host environment](../../host/README.md) active,
 choose a fresh replay directory. The checker compares the raw file and
 both CSVs against the [original hashes](SHA256SUMS), checks the timing
 window and generates Figure 1 as PNG and SVG in the replay directory.
 
 ```sh
-shasum -a 256 -c results/day7/firmware.sha256
 python -m host.capture --replay results/day7/raw.bin --out captures/day7-replay
 python results/day7/check.py captures/day7-replay
 python -m host.plot captures/day7-replay
 ```
 
-For a new board run, follow the [build steps](../../firmware/imu_stream/README.md#build-and-check).
+For a new board run using the original checkout, follow the
+[Day 7 build steps](https://github.com/XiaO0o/stm32-sensorbench/blob/4f560107d26a9b4b1dc75f1ae6dd384a548a3d42/firmware/imu_stream/README.md#build-and-check).
 Verify the board and binary before writing. From the outer workspace on
 macOS, use the [CubeProgrammer CLI path](../../docs/bring-up.md#macos-swd-identification-on-2026-12-18)
 in `cli`. This replaces the installed program.
