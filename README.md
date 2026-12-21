@@ -4,12 +4,15 @@
 SensorBench will compare two ways to send the same IMU data at 52 Hz and
 measure the timing and data loss trade-offs on a real board.
 
-**Status — both transmit paths verified on hardware.**
+**Status — both transmit paths and serial controls verified on hardware.**
 The [synchronous sender](results/day7/README.md) and
 [queued sender](results/day8/README.md) each delivered 828 consecutive
 CRC-valid frames in separate functional checks. A deliberate
 [queue overload](results/day8/stress/README.md) verified drop-newest
 behavior. Replay reproduced both CSV files for each recording.
+In the [control tests](results/day9/README.md), both builds handled
+START, STOP, STATUS and unknown commands, preserved the sample sequence
+across stops and kept sampling while the host reopened the serial port.
 
 The B-U585I-IOT02A
 booted Zephyr v4.5.0 and printed Hello World at 115200 8N1. The
@@ -51,7 +54,8 @@ USART1 -> ST-LINK virtual COM port -> CN8 USB (115200 8N1)
 Python host -> raw capture -> CRC validation -> CSV -> timing plots
 ```
 
-The host will send `START`, `STOP` and `STATUS` over the same link. Debug text
+The [control check](host/README.md#control-check) sends binary `START`, `STOP`
+and `STATUS` requests over the same link to a control build. Debug text
 must stay off the binary stream. The six-axis firmware uses Zephyr's sensor driver.
 Project work covers acquisition, the two transmit paths, framing, error
 counters, Python decoding and automated tests. The host tools use

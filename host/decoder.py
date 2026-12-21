@@ -6,6 +6,8 @@ from struct import Struct
 
 SYNC = b"\xa5\x5a"
 HEADER = SYNC + b"\x01\x01\x28\x00"
+REPLY_HEADER = SYNC + b"\x01\x03\x28\x00"
+REPLY = Struct("<I4B8I")
 PAYLOAD = Struct("<IIQ6i")
 CRC = Struct("<H")
 FRAME_SIZE = len(HEADER) + PAYLOAD.size + CRC.size
@@ -21,17 +23,36 @@ class Frame:
 
 
 @dataclass(frozen=True)
+class Reply:
+    offset: int
+    request_id: int
+    opcode: int
+    result: int
+    running: int
+    queued: int
+    boot_id: int
+    reads: int
+    sent: int
+    dropped: int
+    read_errors: int
+    conversion_errors: int
+    tx_timeouts: int
+    peak_depth: int
+
+
+@dataclass(frozen=True)
 class Rejection:
     offset: int
     reason: str
 
 
 class Decoder:
-    def __init__(self):
+    def __init__(self, *, replies=False):
+        self._replies = replies
         self._buffer = bytearray()
         self._offset = 0  # Absolute byte offset of the first buffered byte.
 
-    def feed(self, chunk: bytes) -> list[Frame | Rejection]:
+    def feed(self, chunk: bytes) -> list[Frame | Reply | Rejection]:
         """Return complete records in wire order and retain only a partial frame."""
         buf = self._buffer
         buf.extend(chunk)
@@ -47,7 +68,8 @@ class Decoder:
                 break
 
             offset = self._offset + pos
-            if not buf.startswith(HEADER, pos):
+            reply = self._replies and buf.startswith(REPLY_HEADER, pos)
+            if not reply and not buf.startswith(HEADER, pos):
                 records.append(Rejection(offset, "bad_header"))
                 pos += 1
                 continue
@@ -62,8 +84,11 @@ class Decoder:
                 pos += 1
                 continue
 
-            boot, seq, t_us, *axes = PAYLOAD.unpack_from(buf, pos + len(HEADER))
-            records.append(Frame(offset, boot, seq, t_us, tuple(axes)))
+            if reply:
+                records.append(Reply(offset, *REPLY.unpack_from(buf, pos + len(HEADER))))
+            else:
+                boot, seq, t_us, *axes = PAYLOAD.unpack_from(buf, pos + len(HEADER))
+                records.append(Frame(offset, boot, seq, t_us, tuple(axes)))
             pos += FRAME_SIZE
 
         del buf[:pos]

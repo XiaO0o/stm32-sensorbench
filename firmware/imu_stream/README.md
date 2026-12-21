@@ -56,6 +56,33 @@ may still be buffered or in flight. Only compare accepted with
 `sent + tx_timeouts` after draining. The debugger fields are volatile
 for visibility. They do not synchronize threads or form an atomic snapshot.
 
+## Binary control
+
+Use the same workspace and working directory as [below](#build-and-check).
+Add `control.conf` for the [request/reply protocol](../../docs/uart-protocol.md#binary-commands).
+The builds without it still stream on boot. The batch stress mode cannot
+drain an arbitrary number of frames on demand, so it excludes control.
+
+```sh
+west build -b b_u585i_iot02a -d ../../day9-imu-a ../../../outputs/stm32-sensorbench/firmware/imu_stream -- -DEXTRA_CONF_FILE=control.conf
+west build -b b_u585i_iot02a -d ../../day9-imu-b ../../../outputs/stm32-sensorbench/firmware/imu_stream -- '-DEXTRA_CONF_FILE=queued.conf;control.conf'
+```
+
+The USART1 interrupt handler drains bytes into a 64-byte FIFO without
+waiting. Excess bytes are discarded. Keep one command outstanding.
+The main thread waits for input while idle and polls the FIFO between
+reads while running. IDLE suspends application reads. The IMU stays
+configured and its first available reading may predate START.
+
+Only the main thread handles commands. It pauses acquisition for each
+reply. A has finished its last synchronous send by this point. In B the
+sender atomically publishes one completion per successful send or timeout.
+The main thread sleeps in 1 ms steps until completions equal accepted
+frames, including any direct handoff. No producer can enqueue during
+this wait. The main thread now owns TX for the entire reply, then resumes
+the selected state. Control requests can perturb sampling. Keep them out
+of timed performance windows. See the [host check](../../host/README.md#control-check).
+
 ## Build and check
 
 Use the [Zephyr v4.5.0 workspace](../../docs/bring-up.md) with the pinned
@@ -73,7 +100,9 @@ with Zephyr's software CRC. It compares all 48 bytes with the checked-in
 [golden frame](../../tests/fixtures/uart_v1/valid.bin) and checks integer
 limits and overflow. The [queue tests](../../tests/imu_frame/src/queue.c)
 check frame copying, FIFO slot reuse, a waiting receiver, exact drops
-and ordering after draining. Expect six passes and `PROJECT EXECUTION SUCCESSFUL`.
+and ordering after draining. Three [control tests](../../tests/imu_frame/src/control_test.c)
+check request recovery, replies and state changes. Expect nine passes and
+`PROJECT EXECUTION SUCCESSFUL`.
 Exit QEMU with Ctrl+A followed by X. The emulated board does not exercise
 the STM32 peripherals.
 

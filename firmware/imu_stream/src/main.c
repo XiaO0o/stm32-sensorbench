@@ -7,6 +7,9 @@
 #include <stm32_ll_usart.h>
 
 #include "frame.h"
+#ifdef CONFIG_SENSORBENCH_CONTROL
+#include "control.h"
+#endif
 #ifdef CONFIG_SENSORBENCH_QUEUED
 #include "frame_queue.h"
 #endif
@@ -127,7 +130,7 @@ static int read_sample(struct imu_sample *sample)
 	return err == 0 ? 1 : err;
 }
 
-static void send_frame(const uint8_t frame[IMU_FRAME_SIZE])
+static bool transmit(const uint8_t frame[IMU_FRAME_SIZE])
 {
 	USART_TypeDef *const port = (USART_TypeDef *)DT_REG_ADDR(UART_NODE);
 
@@ -135,7 +138,12 @@ static void send_frame(const uint8_t frame[IMU_FRAME_SIZE])
 		uart_poll_out(uart, frame[i]);
 	}
 	/* TXE permits another write. TC also covers the final stop bit. */
-	if (WAIT_FOR(LL_USART_IsActiveFlag_TC(port), 5000U, k_busy_wait(1))) {
+	return WAIT_FOR(LL_USART_IsActiveFlag_TC(port), 5000U, k_busy_wait(1));
+}
+
+static void send_frame(const uint8_t frame[IMU_FRAME_SIZE])
+{
+	if (transmit(frame)) {
 		stats.sent++;
 	} else {
 		stats.tx_timeouts++;
@@ -144,6 +152,9 @@ static void send_frame(const uint8_t frame[IMU_FRAME_SIZE])
 
 #ifdef CONFIG_SENSORBENCH_QUEUED
 #define SENDER_PRIORITY 1
+#ifdef CONFIG_SENSORBENCH_CONTROL
+static atomic_t completed;
+#endif
 BUILD_ASSERT(CONFIG_MAIN_THREAD_PRIORITY == 0 && IS_ENABLED(CONFIG_PREEMPT_ENABLED));
 BUILD_ASSERT(!IS_ENABLED(CONFIG_SMP));
 BUILD_ASSERT(CONFIG_NUM_PREEMPT_PRIORITIES > SENDER_PRIORITY);
@@ -165,11 +176,73 @@ static void sender(void *arg1, void *arg2, void *arg3)
 #endif
 		if (frame_queue_get(frame, K_FOREVER) == 0) {
 			send_frame(frame);
+#ifdef CONFIG_SENSORBENCH_CONTROL
+			/* Publish both success and timeout after the last byte. */
+			atomic_inc(&completed);
+#endif
 		}
 	}
 }
 
 K_THREAD_DEFINE(uart_sender, 1024, sender, NULL, NULL, NULL, SENDER_PRIORITY, 0, 0);
+#endif
+
+#ifdef CONFIG_SENSORBENCH_CONTROL
+BUILD_ASSERT(REPLY_SIZE == IMU_FRAME_SIZE);
+K_MSGQ_DEFINE(rx_bytes, 1, 64, 1);
+
+static void receive(const struct device *dev, void *context)
+{
+	uint8_t byte;
+
+	uart_irq_update(dev);
+	while (uart_irq_rx_ready(dev) && uart_fifo_read(dev, &byte, 1) == 1) {
+		/* Keep draining the peripheral even if the software FIFO fills. */
+		(void)k_msgq_put(&rx_bytes, &byte, K_NO_WAIT);
+	}
+}
+
+static bool acquisition_enabled(uint32_t boot_id)
+{
+	static struct request_parser parser;
+	static bool running;
+	struct request request;
+	uint8_t byte;
+
+	/* Sleep in IDLE. During acquisition never wait for a partial request. */
+	while (k_msgq_get(&rx_bytes, &byte, running ? K_NO_WAIT : K_FOREVER) == 0) {
+		if (!request_feed(&parser, byte, &request)) {
+			continue;
+		}
+#ifdef CONFIG_SENSORBENCH_QUEUED
+		/* This thread is the only producer. Wait for all accepted frames,
+		 * including direct handoffs and the frame currently on the wire.
+		 */
+		while ((uint32_t)atomic_get(&completed) != stats.queue.accepted) {
+			k_msleep(1);
+		}
+#endif
+		const struct snapshot snapshot = {
+			.boot_id = boot_id,
+			.reads = stats.reads,
+			.sent = stats.sent,
+			.read_errors = stats.read_errors,
+			.conversion_errors = stats.conversion_errors,
+			.tx_timeouts = stats.tx_timeouts,
+#ifdef CONFIG_SENSORBENCH_QUEUED
+			.queued = true,
+			.dropped = stats.queue.dropped,
+			.peak_depth = stats.queue.peak_depth,
+#endif
+		};
+		uint8_t reply[REPLY_SIZE];
+
+		control_reply(reply, &request, &running, &snapshot);
+		(void)transmit(reply);
+		break;
+	}
+	return running;
+}
 #endif
 
 int main(void)
@@ -179,11 +252,24 @@ int main(void)
 	uint8_t frame[IMU_FRAME_SIZE];
 	int err = initialize(&boot_id);
 
+#ifdef CONFIG_SENSORBENCH_CONTROL
+	if (err == 0) {
+		err = uart_irq_callback_user_data_set(uart, receive, NULL);
+		if (err == 0) {
+			uart_irq_rx_enable(uart);
+		}
+	}
+#endif
 	if (err != 0) {
 		stats.init_error = err;
 		return err;
 	}
 	while (true) {
+#ifdef CONFIG_SENSORBENCH_CONTROL
+		if (!acquisition_enabled(boot_id)) {
+			continue;
+		}
+#endif
 		int result = read_sample(&sample);
 
 		if (result < 0) {
