@@ -31,6 +31,16 @@ void control_reply(uint8_t out[REPLY_SIZE], const struct request *request,
 	uint8_t result = 0;
 
 	switch (request->opcode) {
+#ifdef CONFIG_SENSORBENCH_BENCHMARK
+	case CMD_NORMAL:
+	case CMD_DELAYED:
+		if (*running) {
+			result = 2;
+		} else {
+			*running = true;
+		}
+		break;
+#endif
 	case CMD_START:
 		*running = true;
 		break;

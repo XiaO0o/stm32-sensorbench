@@ -1,6 +1,22 @@
 # SensorBench 开发日志
 
+## 2026-12-21 · Day 10 · 52 Hz 对照实验（实测 12/12，本地验收通过，待提交）
+
+- **起点**　用户提前开始 Day 10，创建 [Issue #15](https://github.com/XiaO0o/stm32-sensorbench/issues/15)，从已同步的 `main`（`a9feb52`）创建 `feat/imu-benchmark`。尚未提交或推送。
+- **方案**　按[固定顺序](experiment-plan.md#core-hardware-runs)先 A 后 B，组内交替安排正常和延迟。两版各烧录一次，命令选择工况。MCU 预热 5 秒，按采集时间取左闭右开 60 秒窗口，主机多监听约 1 秒。延迟组每成功发送 100 个窗口内数据帧，发送路径请求休眠 40 ms。STOP 排空后回传板端计数、缓冲峰值和注入前后时间戳。
+- **构建**　Zephyr v4.5.0（`41d10b5`）、SDK 1.0.1。按[构建说明](../firmware/imu_stream/README.md#timed-comparison)在仓库外 `work/day10-check.JTJmaZkr/{a,b,qemu}` 构建。A 与 B 的 Flash/RAM 分别为 28,012/8,080 和 28,312/9,480 B。ELF、HEX、BIN 与设备树核对通过。每版实验状态占 1,016 B。
+- **离线验证**　QEMU 13 项通过。首次 pytest 64 过、1 失败，补齐模拟回绕测试中缺失的发送超时字段后通过，新增串口模拟及回放篡改检查后共 66 项通过。依赖检查、13 组协议样本和 Day 9 双版回放通过。工作命令见[主机说明](../host/README.md#timed-trial)。
+- **预检**　识别单块 B-U585I-IOT02A，STLINK-V3 V3J8M3。通过 `/dev/cu.usbmodem1303` 查询到 Day 9 B 版仍处于 IDLE，启动标识 2863254749，读取、发送各 105。记录保存在仓库外 `work/day10-hardware.rUbGbqs1/before-a`。没有将预检或模拟计入实测。
+- **A 实测**　用户烧录 `work/day10-check.JTJmaZkr/a/zephyr/zephyr.bin`，28,012 B，复位下 1000 kHz 写入、校验和复位成功。首次查询因审批额度限制未执行，恢复后确认串口并开始。按[采集命令](../host/README.md#timed-trial)使用 `/dev/cu.usbmodem1303` 运行 01–06。启动标识 3776945444，正常、延迟、延迟、正常、正常、延迟。原始目录 `work/day10-hardware.rUbGbqs1`。6 轮逐次停采并回放成功，最终 IDLE。未重刷或重复采集。
+- **A 结果**　见[实验报告](../results/day10/README.md)。各正常轮采集和收到 3,315 帧，无长停顿。各延迟轮为 3,283 帧，32 次延迟后各出现 1 个超过 2T 的间隔。累计 19,794 个测量帧，无序号缺口、CRC 错误、读取失败或发送超时。每版按工况取 3 轮中位数。已保存原始数据和无损压缩 CSV，复验解压数据和回放逐字节一致。新增统计分组测试后 pytest 68 项通过。
+- **B 实测**　用户烧录 `work/day10-check.JTJmaZkr/b/zephyr/zephyr.bin`，28,312 B，校验、软件复位成功。通过 `/dev/cu.usbmodem1303` 确认启动标识 1856848629。静置完成 07–12（延迟、正常、正常、延迟、延迟、正常），每轮均停采和回放，最终 IDLE，保留 B 版。测量窗口共 19,892 帧。两版各自的启动标识稳定，未重试。实际镜像 SHA-256、工具链和复现命令见[构建记录](../results/day10/README.md#reproduction-on-hardware)。
+- **对比**　[12 轮记录](../results/day10/runs.csv)共 39,686 帧，39,674 个有效间隔、0 个排除间隔。测量期各轮读取数、发送数和唯一接收数相同，未观察到丢弃、缺号、重复、读取或转换失败、超时或 CRC 错误。正常组 A/B 的速率中位数均为 55.250 Hz。延迟组分别为 54.717 和 55.250 Hz，超过 2T 的间隔每轮分别为 32 和 0，最大绝对误差的中位数为 25.572 和 1.941 ms。A 的 96 次等待内均无新采样，B 的 99 次等待内每次都有 2 帧，窗口队列峰值为 2/4。两种工况下 B 的 P95 均高 0.600 ms，多占 RAM 1,400 B。未测端到端延迟，序号连续也无法排除读取前漏掉传感器更新。
+- **复验**　`python -m pytest -q` 69 项通过，13 组协议样本、依赖检查、Day 9 A/B 回放通过。按[离线复现步骤](../results/day10/README.md#offline-reproduction)校验 60 个归档文件。对原始目录和归档分别运行 `python -m host.compare`，3 份 CSV 和 4 份 PNG/SVG 逐字节一致。临时副本中改动 CSV 或截短 RX 均被拒绝。英文简历初稿保存在已忽略的 `private/resume-day10.md`。
+- **下一步**　在 Git 根目录运行 `git status -sb`，核对内置终端和 `git diff --cached --stat`。保持 `feat/imu-benchmark`，由用户逐步暂存、提交、推送并发起关联 #15 的 PR。尚未发布版本或开始 Day 11。
+
 ## 2026-12-21 · Day 9 · 控制版实板验收（A、B 通过）
+
+- **最终同步**　用户提交并推送 `4490d3e`，合并 [PR #14](https://github.com/XiaO0o/stm32-sensorbench/pull/14)，[Issue #13](https://github.com/XiaO0o/stm32-sensorbench/issues/13) 关闭。主分支快进至 `a9feb52`，与审查版本文件树一致。独立重建两版 BIN、HEX、设备树和配置与实测构建相同。QEMU 9 项、pytest 51 项及 Day 8、9 回放通过。
 
 - **重连检查**　Mac 重新识别到单块 B-U585I-IOT02A，STLINK-V3 V3J8M3，VID/PID 0483:374e。当前端口是 `/dev/cu.usbmodem1303`。用 `python -m host.capture --port /dev/cu.usbmodem1303 --seconds 2 --out captures/before-a-recheck` 做同类检查，实际目录在仓库外 `work/day9-hardware.AZfl0OB7/before-a-recheck`。启动标识变为 1138247252，序号 3011–3120，110 帧，无 CRC 错误或缺号，末尾 1 个截断前缀。这是烧录前的数据流，不能证明控制命令有效。
 - **A 版实板**　用户用 CubeProgrammer 在复位下以 1000 kHz 烧录 26,964 B，校验成功并复位。通过 `python -m host.check_control --variant A --port /dev/cu.usbmodem1303 --run captures/control-a` 运行[控制测试](../host/README.md#control-check)，实际目录为仓库外 `work/day9-hardware.AZfl0OB7/control-a`。启动标识 2546221742，15 条完整请求均收到匹配回复，两个未知操作码返回 1 且状态不变。错误 CRC 和截断 START 均未启动采集。首次 STOP 和重复 STOP 后读数与发送数保持 46，再次启动接续序号。

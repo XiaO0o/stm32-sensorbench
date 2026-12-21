@@ -81,6 +81,11 @@ suite passed 51 tests plus the separate 13-vector check. The earlier
 
 ## Reproduce
 
+Check the original firmware input hashes and rebuild the exact control
+images at [revision a9feb52](https://github.com/XiaO0o/stm32-sensorbench/tree/a9feb52184688e29a677756de03f7e03da373957).
+Later revisions add optional benchmark support. The following serial
+replays also work with the newer host tools.
+
 For live checks, follow the [host instructions](../../host/README.md#control-check).
 After flashing and verifying each image, select the current ST-LINK
 serial port. For B use `--variant B` and a fresh directory such as
@@ -90,7 +95,10 @@ environment active. The replay reads the original requests and responses,
 including the excluded prefix. Compare its output with the saved summary.
 
 ```sh
+# Firmware sources at a9feb52 only
 shasum -a 256 -c results/day9/firmware.sha256
+
+# Recorded traces at either revision
 (cd results/day9/a && shasum -a 256 -c SHA256SUMS)
 (cd results/day9/b && shasum -a 256 -c SHA256SUMS)
 python -m host.check_control --variant A --run results/day9/a | diff -u results/day9/a/summary.json -

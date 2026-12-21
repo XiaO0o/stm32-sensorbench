@@ -83,6 +83,28 @@ this wait. The main thread now owns TX for the entire reply, then resumes
 the selected state. Control requests can perturb sampling. Keep them out
 of timed performance windows. See the [host check](../../host/README.md#control-check).
 
+## Timed comparison
+
+Build once per architecture. The [benchmark commands](../../docs/uart-protocol.md#benchmark-extension)
+select the load without changing the image. Use the same workspace and
+working directory as below. Keep the quotes around each CMake list.
+
+```sh
+west build -b b_u585i_iot02a -d ../../day10/a ../../../outputs/stm32-sensorbench/firmware/imu_stream -- '-DEXTRA_CONF_FILE=control.conf;benchmark.conf'
+west build -b b_u585i_iot02a -d ../../day10/b ../../../outputs/stm32-sensorbench/firmware/imu_stream -- '-DEXTRA_CONF_FILE=queued.conf;control.conf;benchmark.conf'
+```
+
+Check the generated configuration for benchmark and control support,
+queueing only in B and no batch stress mode. The [window logic](src/benchmark.c)
+uses the acquisition timestamp even if a frame completes transmission
+after the window ends. A runs the extra sleep in its synchronous send path.
+B runs it in the dedicated sender. Only that sender writes its event log.
+The producer waits for the final completion before reading the log.
+Both images reserve 40 events. Any excess still triggers the sleep and
+increments the count, which makes the host reject the incomplete log.
+Use the [trial recorder](../../host/README.md#timed-trial) after verifying
+each image on the intended board.
+
 ## Build and check
 
 Use the [Zephyr v4.5.0 workspace](../../docs/bring-up.md) with the pinned
@@ -101,7 +123,8 @@ with Zephyr's software CRC. It compares all 48 bytes with the checked-in
 limits and overflow. The [queue tests](../../tests/imu_frame/src/queue.c)
 check frame copying, FIFO slot reuse, a waiting receiver, exact drops
 and ordering after draining. Three [control tests](../../tests/imu_frame/src/control_test.c)
-check request recovery, replies and state changes. Expect nine passes and
+check request recovery, replies and state changes. Four [benchmark tests](../../tests/imu_frame/src/benchmark_test.c)
+cover time boundaries, sender cadence, telemetry and a busy start. Expect 13 passes and
 `PROJECT EXECUTION SUCCESSFUL`.
 Exit QEMU with Ctrl+A followed by X. The emulated board does not exercise
 the STM32 peripherals.

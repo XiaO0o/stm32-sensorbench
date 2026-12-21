@@ -18,11 +18,11 @@ def request(request_id: int, opcode: int) -> bytes:
 class Client:
     """Use a fresh instance on each open. Preserve every received byte before decoding."""
 
-    def __init__(self, port, rx, tx):
+    def __init__(self, port, rx, tx, *, benchmark=False):
         self.port = port
         self.rx = rx
         self.tx = tx
-        self.decoder = Decoder(replies=True)
+        self.decoder = Decoder(replies=True, benchmark=benchmark)
         self.next_id = randbits(32)
 
     def send(self, data: bytes):

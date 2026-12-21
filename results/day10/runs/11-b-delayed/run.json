@@ -1,0 +1,43 @@
+{
+  "run_id": "11-b-delayed",
+  "order": 11,
+  "variant": "B",
+  "load": "delayed",
+  "started_utc": "2026-12-21T22:15:43.719253+00:00",
+  "complete": true,
+  "board": "b_u585i_iot02a",
+  "imu": "ISM330DHCX",
+  "nominal_hz": 52,
+  "warmup_s": 5,
+  "measured_s": 60,
+  "uart": "115200 8N1",
+  "host": "Darwin",
+  "python": "3.12.16",
+  "pyserial": "3.5",
+  "build": {
+    "image_sha256": "92874958fb3b33dd9f60af041e55b92a36d0462b8562c17354fe79c558e6fca6",
+    "config_sha256": "e0390e703757768c5530166b4eeb0417b909c869666a84b81bab6ecebf1cb16a",
+    "inputs": {
+      "CMakeLists.txt": "a4e69aa643de8cf40a544dca4f0065a4d61430264320f306fe43841c8eac9f1d",
+      "Kconfig": "9d81fa602eaf9f33e5196b901347a7b48fafd22d9909e5e095d95a5b33ba80c9",
+      "app.overlay": "0edc3a8c7f4cb24e42d975617a030ebd193ff9609885481d1ff6a45be44528b0",
+      "prj.conf": "f7ea4dcdec6931119871c961e5d8892295a623e706e4e8bd64cb1ffe6a708123",
+      "control.conf": "abd8acd30bbf15e9229b20ab95c58d3ffa1fcb98df58075448d01d7877214289",
+      "benchmark.conf": "3d680d2ce2cc6d2cf6ca74bf2c99e9e90c38cecf3aee4c0d78538ed833150643",
+      "src/benchmark.c": "19ffd1117c04aa0804c62e88c89def0900c773acaa4559cca1136c702ccce964",
+      "src/benchmark.h": "b65b178985943e8fd73b76f699936bc5e7dedb2366eeee9fe34317ab9cf9b791",
+      "src/control.c": "9f586a22a5b2e73846d45bcddde6babddda23dbc8fa76a1cba72d1fa68ce91d0",
+      "src/control.h": "a1688576ae41e5284ec73987890fee7f677242c73ae422944a0ceb9b0f6639b3",
+      "src/frame.c": "111b3f27bc2bf39138eeeb694eea77684bd1acccd2d19bf67f3d2c8206b2cbf5",
+      "src/frame.h": "2fae54b25223334e78dea25dd380260eb7809f5321cdd09b1d4673ef253f5416",
+      "src/frame_queue.c": "1f8fc7dffb92340082fd6ca5addc4467d0cb8cb5824b13f7df266a496fcebdbf",
+      "src/frame_queue.h": "a42ebc99e3c41055dc0acbc24b8e963b2a887cbf78e460761c7f54ffc370ec02",
+      "src/main.c": "675781b27eda863516b37f785c0056696d208d48e56fd1e3f8ad2ef33451b9fb",
+      "queued.conf": "69de139cd06188032042124b9586e9505e20a66a71a3a9f84809d7b1bc5dc0b9"
+    }
+  },
+  "traces": {
+    "rx.bin": "e31f13d8ce51e3b995fd36d130e2c3f4db002ce8acf97f00b16ad7e8385bd4d7",
+    "tx.bin": "7f8b370763f35bba476baaed632f39bf899d8bd3f5e00c301e729cf26eebc13f"
+  }
+}

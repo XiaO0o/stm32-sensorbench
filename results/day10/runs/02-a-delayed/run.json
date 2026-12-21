@@ -1,0 +1,42 @@
+{
+  "run_id": "02-a-delayed",
+  "order": 2,
+  "variant": "A",
+  "load": "delayed",
+  "started_utc": "2026-12-21T22:02:34.683072+00:00",
+  "complete": true,
+  "board": "b_u585i_iot02a",
+  "imu": "ISM330DHCX",
+  "nominal_hz": 52,
+  "warmup_s": 5,
+  "measured_s": 60,
+  "uart": "115200 8N1",
+  "host": "Darwin",
+  "python": "3.12.16",
+  "pyserial": "3.5",
+  "build": {
+    "image_sha256": "d7e5bf6806b9c1f676eb603f25dde8809b2fd0f4c7bedb362785d2d0344dc350",
+    "config_sha256": "ce1e10e0a2575dccda9bedb0747210528887a237d4a508323d10bc52c49aebb1",
+    "inputs": {
+      "CMakeLists.txt": "a4e69aa643de8cf40a544dca4f0065a4d61430264320f306fe43841c8eac9f1d",
+      "Kconfig": "9d81fa602eaf9f33e5196b901347a7b48fafd22d9909e5e095d95a5b33ba80c9",
+      "app.overlay": "0edc3a8c7f4cb24e42d975617a030ebd193ff9609885481d1ff6a45be44528b0",
+      "prj.conf": "f7ea4dcdec6931119871c961e5d8892295a623e706e4e8bd64cb1ffe6a708123",
+      "control.conf": "abd8acd30bbf15e9229b20ab95c58d3ffa1fcb98df58075448d01d7877214289",
+      "benchmark.conf": "3d680d2ce2cc6d2cf6ca74bf2c99e9e90c38cecf3aee4c0d78538ed833150643",
+      "src/benchmark.c": "19ffd1117c04aa0804c62e88c89def0900c773acaa4559cca1136c702ccce964",
+      "src/benchmark.h": "b65b178985943e8fd73b76f699936bc5e7dedb2366eeee9fe34317ab9cf9b791",
+      "src/control.c": "9f586a22a5b2e73846d45bcddde6babddda23dbc8fa76a1cba72d1fa68ce91d0",
+      "src/control.h": "a1688576ae41e5284ec73987890fee7f677242c73ae422944a0ceb9b0f6639b3",
+      "src/frame.c": "111b3f27bc2bf39138eeeb694eea77684bd1acccd2d19bf67f3d2c8206b2cbf5",
+      "src/frame.h": "2fae54b25223334e78dea25dd380260eb7809f5321cdd09b1d4673ef253f5416",
+      "src/frame_queue.c": "1f8fc7dffb92340082fd6ca5addc4467d0cb8cb5824b13f7df266a496fcebdbf",
+      "src/frame_queue.h": "a42ebc99e3c41055dc0acbc24b8e963b2a887cbf78e460761c7f54ffc370ec02",
+      "src/main.c": "675781b27eda863516b37f785c0056696d208d48e56fd1e3f8ad2ef33451b9fb"
+    }
+  },
+  "traces": {
+    "rx.bin": "3a1761a9c1fa1be3c67558db99c96d9771c0ad7e19df54296ef2fcee4ceec8a4",
+    "tx.bin": "3ca5939d8e5f19c74221bf990b8eb91be112d5d321bf4fd7865f53f995ed724f"
+  }
+}
