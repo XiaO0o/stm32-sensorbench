@@ -4,7 +4,8 @@
 one 48-byte IMU data frame for both firmware variants. The examples are
 synthetic. The [Day 4 firmware](../firmware/imu_sample/README.md) still
 outputs text. The [streaming receiver](../host/README.md) has passed
-[offline checks](../results/day6/README.md). Hardware binary transmission is pending.
+[offline checks](../results/day6/README.md) and a
+[hardware capture and replay](../results/day7/README.md).
 
 ## Wire layout
 

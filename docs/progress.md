@@ -1,15 +1,30 @@
 # SensorBench 开发日志
 
-## 2026-12-19 · Day 6 · Python 上位机与流式解码（进行中）
+## 2026-12-20 · Day 7 · A 版单线程采集与同步发送（实板功能验收通过）
 
-- **起点**　用户提前启动本阶段。[Issue #7](https://github.com/XiaO0o/stm32-sensorbench/issues/7) 的正文已核对。用户从 `main` 创建本地分支 `feat/host-decoder`。分支起点与 GitHub 默认分支均为 `ce56691`。尚未推送此分支。
+- **起点**　[Issue #9](https://github.com/XiaO0o/stm32-sensorbench/issues/9) 已核对。用户从 `main` 的 `5606f47` 创建 `feat/sync-imu`。新增[独立应用](../firmware/imu_stream/README.md)，保留原 Day 4 文本固件。当前变更尚未提交。
+- **设计**　两路数据就绪后读取，板端在 fetch 成功后立即打时间戳，完整样本先编号再编码。固定 48 字节，使用小端序和软件 CRC。关闭控制台和日志。主线程逐字节轮询发送，最后检查 TC。5 ms 超时只适用于最后的 TC 检查。调试计数器和频率修正寄存器读数留在 RAM。
+- **离线验收**　Zephyr v4.5.0、SDK 1.0.1、west 1.5.0。用 `west build -b qemu_cortex_m3` 和 `west build -t run` 运行 Ztest，参考帧、字段边界和溢出拒绝共 3 项通过。此处没有模拟真实传感器或 USART1。
+- **构建**　在 Zephyr 源码根目录运行 `west build -b b_u585i_iot02a -d ../../day7-imu-a ../../../outputs/stm32-sensorbench/firmware/imu_stream`。Flash 24,044 B，RAM 6,912 B。独立重建 BIN、HEX 一致。最初直接比较 ELF 段发现 8 字节差异，逐节检查确认 24,036 个装载字节一致，另有两处各 4 字节按构建参数填充 0xFF。入口与复位向量一致。BIN SHA-256 为 `d22363f2adf03a0b844aaae3534d31176fba92567a6100a1d534ad747d4ce369`。
+- **实板预检**　通过扩展坞连接。单个 B-U585I-IOT02A，STLINK-V3 V3J8M3，1000 kHz Hot Plug 读取 ID 0x482、Rev W、容量 0x0800 KiB。已复核三份旧主 Flash 备份和局部读回的校验值。旧程序在 `/dev/cu.usbmodem11303` 收到 73 条 Day 4 格式文本行，序号 29624–29696，最后一条读错计数为 0。串口已关闭。
+- **首次烧录**　用户用 CubeProgrammer 复位下连接，1000 kHz 写入 0x08000000，擦除扇区 0–2，写入校验和软件复位成功。上位机监听 15 秒收到 0 字节，验收未通过。原始记录在仓库外 `work/day7-hardware.ePhwDETz/sync-a/`。
+- **故障证据**　Hot Plug 读出的容量和向量异常，未用作镜像校验。采集结束后短暂停核，核对 RAM 已知值和本次 ELF，读取后恢复运行。应用初始化返回 -19，采样和发送均为 0。IMU 驱动初始化错误为 -5，I²C2、USART1 和 RNG 均已就绪。I²C2 驱动记录 `is_arlo=1`，GPIOH 输入快照为 0x10，SCL 高、SDA 低。符合总线未释放的现象，触发原因和具体器件未确认。脱敏读数在同级 `init-v1.txt`。
+- **修订版**　[启动时有条件地恢复一次总线](../firmware/imu_stream/README.md#startup-recovery)。在仓库外用临时 C 模拟程序检查启动函数，1,296 种状态组合通过。QEMU 编码测试 3 项、Python 样本 13 组和 pytest 40 项通过。构建目录换为 `work/day7-imu-a-v2`，串口协议仍为 v1。Flash 25,020 B，RAM 6,920 B。独立构建 BIN、HEX 一致，ELF 装载内容及填充复核通过。BIN SHA-256 为 `4040bf540cc9d9b14e2c915af4a21dd74b5a924cab545429492dbb20a250235d`。保留首次镜像。
+- **实板复验**　用户写入修订版，CubeProgrammer 报告擦除扇区 0–3、25,020 B 写入校验和软件复位成功。运行 `python -m host.capture --port /dev/cu.usbmodem11303 --seconds 15 --out captures/sync-a-v2`（现场输出目录在仓库外）。[实测报告和复现步骤](../results/day7/README.md)保留首轮失败摘要及本次原始字节。39,745 字节中有 828 个完整帧，同次启动序号 941–1768，板端跨度 14.9665 s。CRC 错误、坏帧头、缺号、排除间隔和超过 2T 的长间隔均为 0。偏移 39,744 只有同步前缀 0xA5，计 1 次截断。
+- **诊断限制**　关闭串口后短暂停核，核对 RAM 与本版 ELF，读取后恢复运行。累计读取、完成发送各 2,173 次，读错、转换失败、TC 超时和总线恢复尝试均为 0。不能将启动以来的计数当作采集窗口计数。此次启动未触发恢复，尚无真实故障下恢复成功的证据。
+- **时序与回放**　827 个间隔，均值 18.09734 ms，对应 55.25674 Hz。频率修正值 +40，按 ST 公式估算 55.21109 Hz。保留 52 Hz 比较基准，尚未独立测量时钟。用 `python -m host.capture --replay results/day7/raw.bin --out captures/day7-replay` 和 `python results/day7/check.py captures/day7-replay` 复核。原始字节、两份 CSV 和计数相符。另用独立解析逐帧核对 CRC、六轴、时间戳和序号。依赖检查、13 组样本和 40 项 pytest 通过。
+- **交接**　先运行 `git status -sb` 和 `git diff --cached --stat`，以实际 Git 历史核对暂存、提交、推送和 PR 进度。按 Issue #9 完成同步，用户决定是否合并。尚未实施队列、延迟注入或正式 A/B 试验。停在 Day 7。
+
+## 2026-12-19 · Day 6 · Python 上位机与流式解码（已验收）
+
+- **起点**　用户提前启动本阶段，从 `main` 的 `ce56691` 创建 `feat/host-decoder`。
 - **环境**　用户在外层目录用 `/opt/homebrew/bin/python3.12 -m venv work/.venv-host` 创建独立环境，用 `work/.venv-host/bin/python -m pip install --only-binary=:all: -r outputs/stm32-sensorbench/host/requirements.txt` 安装依赖。Python 3.12.16、pip 26.2.2，未引入系统或 Zephyr 环境的包。四项[直接依赖](../host/requirements.txt)版本与清单相符，导入和 `python -m pip check` 通过。
 - **本地实现**　[上位机](../host/README.md)共用文件回放和串口接收逻辑。先保存原始字节，再校验帧头和 CRC。错误帧从起点后一个字节重新搜索，正常帧消耗 48 字节。超时保留残帧，断开时清空。六轴按 SI 单位导出，间隔按板端时间与连续序号计算。
 - **自动化验收**　在仓库根目录使用上位机环境运行 `python tests/uart_vectors.py` 和 `python -m pytest -q`。直接运行 `pytest -q` 初次因导入路径失败，补充 `pytest.ini` 后两个入口均为 38 项通过、0 项失败。覆盖 13 组样本、11 种指定分块、1,300 个单次切分位置、47 个截断前缀和 384 次单比特翻转。9,600 字节的回放复现原始输入和两份 CSV。
 - **合成回放**　运行 `python -m host.capture --replay tests/fixtures/uart_v1/sequence.bin --synthetic --out captures/sequence` 和 `python -m host.plot captures/sequence`。输出目录须新建。7 帧产生 6 对相邻记录，其中 2 对可用，间隔 19.231 和 50.000 ms。详见[离线报告](../results/day6/README.md)。
 - **串口模拟**　pySerial 软件回环通过。另用 Mac 伪终端跨超时发送 110 字节，在偏移 0 检出 CRC 错误，偏移 31 恢复序号 43，偏移 79 检出残帧。未打开开发板串口，未更改固件，尚无真板二进制传输结论。
 - **可视化改进**　参考 [RTSS、NSDI 和 SIGCOMM 的三张论文图](../results/day6/README.md#figure-design)，按到达顺序对齐接收事件和板端间隔，标记排除项、目标周期和长间隔。导出 300 dpi PNG 和 SVG。原始字节和样本 CSV 与改图前逐字节一致。新增两项图表测试后共 40 项通过，仍为合成回放。
-- **交接**　在仓库根目录先运行 `git status -sb`，检查 `feat/host-decoder` 的实际状态。当前变更待用户暂存、提交、推送及 PR 审查。完成后停在 Day 6。
+- **最终同步**　[PR #8](https://github.com/XiaO0o/stm32-sensorbench/pull/8) 已合并，[Issue #7](https://github.com/XiaO0o/stm32-sensorbench/issues/7) 已关闭。Mac 的 main 快进至 [5606f47](https://github.com/XiaO0o/stm32-sensorbench/commit/5606f47196a2a52faf7c67abcc0597627d3ad8f1)，与 GitHub 一致，文件树与 `af77fcc` 相同。主分支依赖检查、13 组样本和 40 项测试通过。另在 PR 审查时验证 100 种混合异常流随机分块。复现的原始字节、两份 CSV、摘要和 PNG、SVG 与合并前逐字节一致。Day 4 原始记录校验通过。
 
 ## 2026-12-19 · Day 5 · UART 二进制数据帧与离线样本
 

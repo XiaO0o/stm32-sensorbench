@@ -1,0 +1,15 @@
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/sensor/ism330dhcx.h>
+
+&i2c2 {
+	/* Release both lines on logical high during GPIO-based bus recovery. */
+	scl-gpios = <&gpioh 4 GPIO_OPEN_DRAIN>;
+	sda-gpios = <&gpioh 5 GPIO_OPEN_DRAIN>;
+
+	ism330dhcx@6b {
+		accel-odr = <ISM330DHCX_DT_ODR_52Hz>;
+		gyro-odr = <ISM330DHCX_DT_ODR_52Hz>;
+		accel-range = <4>;
+		gyro-range = <500>;
+	};
+};

@@ -76,5 +76,5 @@ Completion indicates that input ended normally. Check frame and error
 counts even on a completed run. A serial read failure or interruption
 during capture retains the bytes received so far and marks the run
 incomplete. The recorder does not establish sample freshness, send
-commands, or select a hardware experiment window. Physical binary input
-has not been tested.
+commands, or select a hardware experiment window. The [hardware report](../results/day7/README.md)
+includes a physical UART capture and reproducible CSV checks.
