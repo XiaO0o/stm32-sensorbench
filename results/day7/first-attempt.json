@@ -1,0 +1,22 @@
+{
+  "source": {
+    "kind": "serial",
+    "name": "/dev/cu.usbmodem11303",
+    "baud": 115200,
+    "framing": "8N1",
+    "requested_seconds": 15.0
+  },
+  "protocol": "UART v1",
+  "run_id": "sync-a",
+  "counts": {
+    "raw_bytes": 0,
+    "frames": 0,
+    "bad_header": 0,
+    "bad_crc": 0,
+    "incomplete": 0,
+    "eligible": 0,
+    "excluded": 0,
+    "missing_seq": 0
+  },
+  "complete": true
+}

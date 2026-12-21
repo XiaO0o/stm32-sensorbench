@@ -1,6 +1,6 @@
 # Does a blocked UART change IMU acquisition timing?
 
-**Planned experiment. All measurements are pending.** The primary question
+**Planned experiment. All 12 comparison runs are pending.** The primary question
 is whether separating acquisition from transmission reduces long pauses at
 52 Hz. A queue can add delay, consume RAM and discard frames. Either design
 may perform better, or the evidence may be inconclusive.
@@ -38,8 +38,10 @@ nominal timing reference and investigate the offset before comparing A and B.
 The [UART v1 data frame](uart-protocol.md) and its
 [synthetic test vectors](../tests/fixtures/uart_v1/cases.json) have been
 checked offline. The [receiver tests](../results/day6/README.md) verified
-streaming recovery and CSV output with synthetic data. Binary hardware
-transmission and the remaining checks are pending.
+streaming recovery and CSV output with synthetic data. The
+[synchronous hardware check](../results/day7/README.md) verified binary
+transmission and replay. The frequency estimate from the sensor agrees
+closely with the observed rate. Keep the nominal reference for both builds.
 Save pass and failure counts, failure reasons and the corresponding inputs
 separately for offline and hardware tests.
 

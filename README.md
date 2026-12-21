@@ -4,23 +4,28 @@
 SensorBench will compare two ways to send the same IMU data at 52 Hz and
 measure the timing and data loss trade-offs on a real board.
 
-**Status — six-axis motion checked on hardware.** The B-U585I-IOT02A
+**Status — synchronous binary transmission verified on hardware.**
+The [Version A sender](firmware/imu_stream/README.md) delivered
+[828 consecutive CRC-valid frames](results/day7/README.md) over 14.9665 s
+of MCU time. Replay reproduced both CSV files byte for byte.
+
+The B-U585I-IOT02A
 booted Zephyr v4.5.0 and printed Hello World at 115200 8N1. The
 [IMU diagnostic](firmware/imu_id/src/main.c) then read `0x6B` from the
 ISM330DHCX `WHO_AM_I` register over I2C2. The [six-axis firmware](firmware/imu_sample/README.md)
 captured three [10-second motion windows](results/day4/README.md).
 The MCU observed about 55.25 Hz with both channels configured for 52 Hz.
-The rate difference remains open. The A/B comparison is pending.
+The sensor's frequency correction gives a similar estimate. The A/B
+comparison is pending.
 
 The [UART v1 specification](docs/uart-protocol.md) defines a 48-byte
 data frame. Verify the [synthetic fixtures](tests/fixtures/uart_v1/cases.json)
 offline with `python3 tests/uart_vectors.py` from the repository root.
 The [Python receiver](host/README.md) now decodes fragmented input,
 saves raw bytes and exports CSV. The [offline report](results/day6/README.md)
-shows how it handles a gap, a duplicate and a late record. Hardware
-logs still use text. Binary transmission on the board remains untested.
+shows how it handles a gap, a duplicate and a late record.
 
-Both images passed programming verification. In a separate
+The earlier bring-up images passed programming verification. In a separate
 [SWD comparison](docs/bring-up.md#imu-readback-comparison), the diagnostic
 matched the readback under reset. Hot Plug returned inconsistent data
 at the same 1000 kHz clock. The ID matched on both boots.
