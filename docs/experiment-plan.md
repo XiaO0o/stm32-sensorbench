@@ -40,7 +40,9 @@ The [UART v1 data frame](uart-protocol.md) and its
 checked offline. The [receiver tests](../results/day6/README.md) verified
 streaming recovery and CSV output with synthetic data. The
 [synchronous hardware check](../results/day7/README.md) verified binary
-transmission and replay. The frequency estimate from the sensor agrees
+transmission and replay. The [queued sender check](../results/day8/README.md)
+verified normal delivery and drop-newest behavior under a separate overload.
+The frequency estimate from the sensor agrees
 closely with the observed rate. Keep the nominal reference for both builds.
 Save pass and failure counts, failure reasons and the corresponding inputs
 separately for offline and hardware tests.

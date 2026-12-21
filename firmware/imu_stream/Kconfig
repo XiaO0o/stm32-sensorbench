@@ -1,0 +1,10 @@
+mainmenu "SensorBench IMU stream"
+
+config SENSORBENCH_QUEUED
+	bool "Use a dedicated UART sender and a bounded frame queue"
+
+config SENSORBENCH_QUEUE_STRESS
+	bool "Hold the sender for eight offers per four dequeues (test only)"
+	depends on SENSORBENCH_QUEUED
+
+source "Kconfig.zephyr"

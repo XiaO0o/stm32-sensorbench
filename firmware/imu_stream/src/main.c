@@ -7,6 +7,9 @@
 #include <stm32_ll_usart.h>
 
 #include "frame.h"
+#ifdef CONFIG_SENSORBENCH_QUEUED
+#include "frame_queue.h"
+#endif
 
 #define IMU_NODE DT_INST(0, st_ism330dhcx)
 #define UART_NODE DT_NODELABEL(usart1)
@@ -40,6 +43,9 @@ static volatile struct {
 	uint32_t tx_timeouts;
 	uint32_t recovery_attempts;
 	int32_t recovery_error;
+#ifdef CONFIG_SENSORBENCH_QUEUED
+	struct frame_queue_stats queue;
+#endif
 } stats;
 
 static bool sda_held_low(void)
@@ -121,7 +127,7 @@ static int read_sample(struct imu_sample *sample)
 	return err == 0 ? 1 : err;
 }
 
-static bool send_frame(const uint8_t frame[IMU_FRAME_SIZE])
+static void send_frame(const uint8_t frame[IMU_FRAME_SIZE])
 {
 	USART_TypeDef *const port = (USART_TypeDef *)DT_REG_ADDR(UART_NODE);
 
@@ -129,8 +135,42 @@ static bool send_frame(const uint8_t frame[IMU_FRAME_SIZE])
 		uart_poll_out(uart, frame[i]);
 	}
 	/* TXE permits another write. TC also covers the final stop bit. */
-	return WAIT_FOR(LL_USART_IsActiveFlag_TC(port), 5000U, k_busy_wait(1));
+	if (WAIT_FOR(LL_USART_IsActiveFlag_TC(port), 5000U, k_busy_wait(1))) {
+		stats.sent++;
+	} else {
+		stats.tx_timeouts++;
+	}
 }
+
+#ifdef CONFIG_SENSORBENCH_QUEUED
+#define SENDER_PRIORITY 1
+BUILD_ASSERT(CONFIG_MAIN_THREAD_PRIORITY == 0 && IS_ENABLED(CONFIG_PREEMPT_ENABLED));
+BUILD_ASSERT(!IS_ENABLED(CONFIG_SMP));
+BUILD_ASSERT(CONFIG_NUM_PREEMPT_PRIORITIES > SENDER_PRIORITY);
+
+#ifdef CONFIG_SENSORBENCH_QUEUE_STRESS
+/* Test only. Allow four dequeues after every eight enqueue attempts. */
+K_SEM_DEFINE(drain_batch, 0, 1);
+#endif
+
+static void sender(void *arg1, void *arg2, void *arg3)
+{
+	uint8_t frame[IMU_FRAME_SIZE];
+
+	while (true) {
+#ifdef CONFIG_SENSORBENCH_QUEUE_STRESS
+		if ((stats.sent + stats.tx_timeouts) % FRAME_QUEUE_CAPACITY == 0) {
+			k_sem_take(&drain_batch, K_FOREVER);
+		}
+#endif
+		if (frame_queue_get(frame, K_FOREVER) == 0) {
+			send_frame(frame);
+		}
+	}
+}
+
+K_THREAD_DEFINE(uart_sender, 1024, sender, NULL, NULL, NULL, SENDER_PRIORITY, 0, 0);
+#endif
 
 int main(void)
 {
@@ -155,14 +195,21 @@ int main(void)
 			k_msleep(1);
 			continue;
 		}
-		/* Consume a sequence number even if conversion or sending fails. */
+		/* Never reuse a number after a conversion error, drop or timeout. */
 		sample.seq = stats.reads++;
 		if (imu_encode(frame, boot_id, &sample) != 0) {
 			stats.conversion_errors++;
-		} else if (send_frame(frame)) {
-			stats.sent++;
-		} else {
-			stats.tx_timeouts++;
+			continue;
 		}
+#ifdef CONFIG_SENSORBENCH_QUEUED
+		frame_queue_put(frame, &stats.queue);
+#ifdef CONFIG_SENSORBENCH_QUEUE_STRESS
+		if ((stats.queue.accepted + stats.queue.dropped) % (2 * FRAME_QUEUE_CAPACITY) == 0) {
+			k_sem_give(&drain_batch);
+		}
+#endif
+#else
+		send_frame(frame);
+#endif
 	}
 }

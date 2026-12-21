@@ -4,10 +4,12 @@
 SensorBench will compare two ways to send the same IMU data at 52 Hz and
 measure the timing and data loss trade-offs on a real board.
 
-**Status — synchronous binary transmission verified on hardware.**
-The [Version A sender](firmware/imu_stream/README.md) delivered
-[828 consecutive CRC-valid frames](results/day7/README.md) over 14.9665 s
-of MCU time. Replay reproduced both CSV files byte for byte.
+**Status — both transmit paths verified on hardware.**
+The [synchronous sender](results/day7/README.md) and
+[queued sender](results/day8/README.md) each delivered 828 consecutive
+CRC-valid frames in separate functional checks. A deliberate
+[queue overload](results/day8/stress/README.md) verified drop-newest
+behavior. Replay reproduced both CSV files for each recording.
 
 The B-U585I-IOT02A
 booted Zephyr v4.5.0 and printed Hello World at 115200 8N1. The
@@ -32,7 +34,7 @@ at the same 1000 kHz clock. The ID matched on both boots.
 See the [build steps and evidence](docs/bring-up.md) and
 [bring-up checklist](https://github.com/XiaO0o/stm32-sensorbench/issues/1).
 
-## Planned data path
+## Data path
 
 ```text
 ISM330DHCX (3-axis acceleration + 3-axis angular velocity)

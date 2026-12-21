@@ -1,0 +1,36 @@
+      -------------------------------------------------------------------
+                        STM32CubeProgrammer v2.24.0
+      -------------------------------------------------------------------
+ST-LINK FW  : V3J8M3
+Board       : B-U585I-IOT02A
+Voltage     : 3.30V
+SWD freq    : 1000 KHz
+Connect mode: Hot Plug
+Reset mode  : Software reset
+Device ID   : 0x482
+Revision ID : Rev W
+Device name : STM32U575/STM32U585
+NVM size    : 45.2686 MBytes
+Device type : MCU
+Device CPU  : Cortex-M33
+BL Version  : --
+Debug in Low Power mode enabled
+Core halted
+Core is halted
+Reading 32-bit memory content
+  Size          : 16 Bytes
+  Address:      : 0x20000008
+0x20000008 : 420C0800 08005854 20000014 0000008C
+Reading 32-bit memory content
+  Size          : 48 Bytes
+  Address:      : 0x20000398
+0x20000398 : 00000000 00000028 00000915 00000000
+0x200003A8 : 00000000 00000488 00000000 00000000
+0x200003B8 : 00000000 0000048C 00000489 00000004
+Reading 32-bit memory content
+  Size          : 28 Bytes
+  Address:      : 0x20000094
+0x20000094 : 00000030 00000004 20001FD0 20002090
+0x200000A4 : 20001FD0 20001FD0 00000004
+Core run
+Core is in sleep mode
