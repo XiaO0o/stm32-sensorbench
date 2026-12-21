@@ -3,8 +3,8 @@ find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(sensorbench_frame_test)
 
 set(encoder_dir ${CMAKE_CURRENT_SOURCE_DIR}/../../firmware/imu_stream/src)
-target_sources(app PRIVATE src/main.c src/queue.c
-  ${encoder_dir}/frame.c ${encoder_dir}/frame_queue.c)
+target_sources(app PRIVATE src/main.c src/queue.c src/control_test.c
+  ${encoder_dir}/frame.c ${encoder_dir}/frame_queue.c ${encoder_dir}/control.c)
 target_include_directories(app PRIVATE ${encoder_dir} ${CMAKE_CURRENT_BINARY_DIR})
 generate_inc_file_for_target(app
   ${CMAKE_CURRENT_SOURCE_DIR}/../fixtures/uart_v1/valid.bin

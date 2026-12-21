@@ -71,6 +71,11 @@ Runtime stack high-water marks were not measured.
 
 ## Reproduce the checks
 
+Verify the Day 8 firmware manifest and rebuild the original images at
+[revision af63792](https://github.com/XiaO0o/stm32-sensorbench/tree/af63792a17d17a0a6bc0a827f82edb347f5f2e87).
+Later revisions add optional UART control. The capture replay below
+also works with the newer host decoder.
+
 From the repository root in the [host environment](../../host/README.md),
 use a new replay directory. The [checker](check.py) verifies the
 [normal](normal/SHA256SUMS) and [overload](stress/SHA256SUMS) raw and CSV
@@ -78,7 +83,10 @@ hashes, timing eligibility, retention order and both recorded RAM snapshots.
 It writes Figure 1 as PNG and SVG. The checks target these two recordings.
 
 ```sh
+# At af63792 only
 shasum -a 256 -c results/day8/firmware.sha256
+
+# Replay from either revision
 python -m host.capture --replay results/day8/normal/raw.bin --out captures/day8/normal
 python -m host.capture --replay results/day8/stress/raw.bin --out captures/day8/stress
 python results/day8/check.py captures/day8

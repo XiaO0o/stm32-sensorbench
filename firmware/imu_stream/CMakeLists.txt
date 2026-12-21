@@ -5,3 +5,4 @@ project(sensorbench_imu_stream)
 
 target_sources(app PRIVATE src/main.c src/frame.c)
 target_sources_ifdef(CONFIG_SENSORBENCH_QUEUED app PRIVATE src/frame_queue.c)
+target_sources_ifdef(CONFIG_SENSORBENCH_CONTROL app PRIVATE src/control.c)

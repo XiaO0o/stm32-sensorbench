@@ -44,11 +44,53 @@ configured rate, axis convention and build revision in the run metadata.
 The scale on the wire stays fixed. One microsecond is the timestamp
 unit, not a measured accuracy guarantee.
 
-Use type `02` for future command requests and `03` for replies, both
-reserved here. Reject all unsupported types until their payloads are
-defined. Control traffic must never advance the sample sequence or
+The [control build](../firmware/imu_stream/README.md#binary-control) uses
+types `02` and `03`. Reject unsupported types. Control traffic never advances the sample sequence or
 the transmitted-data counter. Keep console output, debug logs and boot
 banners off this UART when binary mode is active.
+
+## Binary commands
+
+Use the same sync, version, little-endian fields and CRC as the IMU frame.
+The host sends one request at a time. The board answers with a complete
+snapshot between data frames. The only supported lengths are fixed by type.
+
+| Offset | Request (13 bytes, type 02) | Reply (48 bytes, type 03) |
+| --- | --- | --- |
+| 0–5 | `A5 5A 01 02 05 00` | `A5 5A 01 03 28 00` |
+| 6–9 | uint32 request ID | Echoed ID |
+| 10 | Opcode | Echoed opcode |
+| 11–12 | CRC over offsets 2–10 | Result at 11, state at 12 |
+| 13 | | Variant, 0 for A or 1 for B |
+| 14–45 | | Eight uint32 values listed below |
+| 46–47 | | CRC over offsets 2–45 |
+
+In order, the words are boot ID, successful six-axis reads (next sequence),
+completed data transmissions, queue drops, read errors, conversion errors,
+data transmission timeouts and peak buffered depth. All counters accumulate
+per boot. A reports zero for drops and depth. At a drained boundary, modulo
+2^32, expect `reads = sent + dropped + conversion_errors + tx_timeouts`.
+Local transmission completion does not guarantee reception.
+
+| Opcode | Effect | Result |
+| --- | --- | --- |
+| 01 START | Enter RUNNING (1), then sample after the reply | 0 |
+| 02 STOP | Stop new reads, finish pending sends, report IDLE (0) | 0 |
+| 03 STATUS | Report the current state without changing it | 0 |
+| Other | Preserve state | 1 |
+
+Start in IDLE. Repeating START or STOP preserves the requested state.
+Neither command resets counters. Reject malformed requests silently.
+The board slides a 13-byte window by one byte after an invalid header or CRC.
+A partial command has no effect until a valid request is complete.
+For example, START with ID `0x125AA578` is `A5 5A 01 02 05 00 78 A5 5A 12 01 F7 A0`.
+
+Choose a fresh 32-bit ID on each open, increment it per request and match
+both ID and opcode. A timeout (host default 1 s) leaves the outcome unknown.
+Query STATUS with a new ID before continuing. On reopen, discard the old
+parser, preserve incoming bytes and exclude the prefix before that STATUS
+reply from counter reconciliation. Check the boot ID before resuming.
+Closing the host port does not command a stop. A reset starts a new run.
 
 ## CRC and worked example
 

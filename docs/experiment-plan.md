@@ -42,6 +42,8 @@ streaming recovery and CSV output with synthetic data. The
 [synchronous hardware check](../results/day7/README.md) verified binary
 transmission and replay. The [queued sender check](../results/day8/README.md)
 verified normal delivery and drop-newest behavior under a separate overload.
+Both [control builds](../results/day9/README.md) passed the start, stop,
+status, invalid-input and powered serial reconnection checks.
 The frequency estimate from the sensor agrees
 closely with the observed rate. Keep the nominal reference for both builds.
 Save pass and failure counts, failure reasons and the corresponding inputs

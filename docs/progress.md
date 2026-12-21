@@ -1,6 +1,26 @@
 # SensorBench 开发日志
 
+## 2026-12-21 · Day 9 · 控制版实板验收（A、B 通过）
+
+- **重连检查**　Mac 重新识别到单块 B-U585I-IOT02A，STLINK-V3 V3J8M3，VID/PID 0483:374e。当前端口是 `/dev/cu.usbmodem1303`。用 `python -m host.capture --port /dev/cu.usbmodem1303 --seconds 2 --out captures/before-a-recheck` 做同类检查，实际目录在仓库外 `work/day9-hardware.AZfl0OB7/before-a-recheck`。启动标识变为 1138247252，序号 3011–3120，110 帧，无 CRC 错误或缺号，末尾 1 个截断前缀。这是烧录前的数据流，不能证明控制命令有效。
+- **A 版实板**　用户用 CubeProgrammer 在复位下以 1000 kHz 烧录 26,964 B，校验成功并复位。通过 `python -m host.check_control --variant A --port /dev/cu.usbmodem1303 --run captures/control-a` 运行[控制测试](../host/README.md#control-check)，实际目录为仓库外 `work/day9-hardware.AZfl0OB7/control-a`。启动标识 2546221742，15 条完整请求均收到匹配回复，两个未知操作码返回 1 且状态不变。错误 CRC 和截断 START 均未启动采集。首次 STOP 和重复 STOP 后读数与发送数保持 46，再次启动接续序号。
+- **A 版重连**　采集中关闭主机串口 0.5 秒，保持供电。两次 STATUS 间累计发送数从 61 到 90，新回复前排除 35 字节。两个核对窗口分别收到序号 0–60 和 90–104，共 76 帧，无 CRC 错误或窗口内缺号。最终空闲，读数与发送数均为 105。见[实板记录](../results/day9/README.md)。使用 `python -m host.check_control --variant A --run results/day9/a` 回放，摘要逐字节一致，5 个文件的 SHA-256 复核通过。
+- **B 版实板**　用户在复位下以 1000 kHz 烧录 27,232 B，CubeProgrammer 校验和复位成功。压力模式关闭。执行 `python -m host.check_control --variant B --port /dev/cu.usbmodem1303 --run captures/control-b`，实际目录为仓库外 `work/day9-hardware.AZfl0OB7/control-b`。启动标识 2863254749，15 条完整请求均收到匹配回复。非法操作码、损坏和截断请求的结果与 A 一致。首次 STOP、重复 STOP 和 STATUS 都报告 45 次读取与发送，重启采集后接续序号 45。确认停采后未观察到迟到帧。
+- **B 版重连**　重开串口后启动标识未变，匹配的新 STATUS 前排除 30 字节。两个窗口分别验证序号 0–60 和 90–104，窗口内无 CRC 错误或缺号。两次 STATUS 间 29 次发送在核对窗口外。最终 IDLE，读取与发送各 105，读取错误、转换失败、发送超时、丢弃均为 0。峰值为 1，无法确定 STOP 到达瞬间的队列深度。没有强制满队列停采或断电。
+- **复核**　按[验收报告](../results/day9/README.md#reproduce)回放两个版本并逐字节比对摘要。两份现场回复日志与 30 条状态快照一致，每版保存 4 个原始文件、1 份摘要、1 份现场回复日志及 SHA-256。开发板保留 B 控制版，当前空闲。未执行 Day 10 性能对比。
+- **下一步**　在仓库根目录运行 `git status -sb` 和 `git diff --cached --stat`。保持 `feat/uart-control` 核对暂存清单、提交和 GitHub 状态，按 Issue #13 进行同步。
+
+## 2026-12-20 · Day 9 · UART 控制协议与离线验证
+
+- **起点**　[Issue #13](https://github.com/XiaO0o/stm32-sensorbench/issues/13)，从 `main` 的 `af63792` 创建 `feat/uart-control`。新增[可选控制配置](../firmware/imu_stream/README.md#binary-control)，默认构建仍上电发送。控制版从 IDLE 开始，用中断接收[13 字节请求](uart-protocol.md#binary-commands)，在完整数据帧之间回复 48 字节。B 等待所有已接收进队的发送尝试结束，包括直接交付的帧。控制回复不计入采样序号或数据发送数。
+- **构建**　按固件 README 运行 west build，Zephyr v4.5.0、SDK 1.0.1。控制 A、B 的 Flash/RAM 分别为 26,964/7,064 B 和 27,232/8,464 B。objcopy 未直接识别 HEX，改用 IntelHex 解码 HEX 并从 ELF 独立导出 BIN，两版都与构建 BIN 一致，设备树与 Day 8 正常 B 一致。
+- **镜像 SHA-256**　A 为 `7528f241a396c8c6afa5a5686d67e533174ec4b1fef40c2516c94635187b1f02`。B 为 `aa25816e98cb3740d6e1fdfaf1f753d852ce84b74399fa509c64eebdb52e4ab1`。
+- **模拟**　QEMU Cortex-M3 运行 Ztest，编码、队列、控制各 3 项通过。`python tests/uart_vectors.py` 通过 13 组样本。`python -m pytest -q` 首次 48 过、3 失败，模拟重连时第一条新 STATUS 前还有一帧，修正累计计数预期和负例后 51 项通过。
+- **回放与预检**　按 Day 8 的回放命令复核正常 828 帧、压力 416 帧和 PNG。首次上板预检从 `/dev/cu.usbmodem11303` 只读监听 2 秒，启动标识 1539691378，110 帧，无缺号或 CRC 错误，末尾 1 个截断前缀。尚未测试控制版实板。
+
 ## 2026-12-20 · Day 8 · B 版采集与发送分线程（实板功能验收通过）
+
+- **最终同步**　用户提交并推送 `a0559dd`，合并 [PR #12](https://github.com/XiaO0o/stm32-sensorbench/pull/12)，[Issue #11](https://github.com/XiaO0o/stm32-sensorbench/issues/11) 已关闭。主分支快进至 `af63792`，文件树与审查版本一致。独立重建三版固件与原镜像相符，QEMU 6 项、pytest 40 项和两组回放通过。
 
 - **起点**　用户提前开始 Day 8，创建 [Issue #11](https://github.com/XiaO0o/stm32-sensorbench/issues/11)，从已核验的 `main`（`4f56010`）创建 `feat/queued-imu`。
 - **实现**　[A、B 共用采集、编码和发送函数](../firmware/imu_stream/README.md)。默认构建 A。B 主线程优先级 0，发送线程优先级 1，栈 1,024 B。两路就绪后读取，fetch 成功后立即打 MCU 时间戳，编码前分配序号。4 × 48 B 队列按值复制，`K_NO_WAIT` 入队，队满只丢新帧，序号不回收。只由采集线程更新接收进队计数、丢弃计数和缓冲峰值。等待中的发送线程可直接接收数据，峰值可能为 0。

@@ -27,7 +27,34 @@ run ID. The example yields seven records and two usable intervals.
 See the [offline report](../results/day6/README.md) for the expected plot.
 The requirements file pins the four direct dependencies only.
 
-## Files in each run
+## Control check
+
+Use a freshly reset [control build](../firmware/imu_stream/README.md#binary-control).
+Choose the matching variant, a new directory and the enumerated port
+(the macOS path below is an example). The first command sends requests
+to the board. Omit the port for a read-only replay.
+
+```sh
+python -m host.check_control --variant A --port /dev/cu.usbmodem11303 --run captures/control-a
+python -m host.check_control --variant A --run captures/control-a
+```
+
+The [check](check_control.py) records separate TX and RX files for each
+connection and saves verified snapshots to `summary.json`. It tests
+unknown, corrupt, partial and repeated requests, allows 250 ms to check
+idle silence and stream progress, closes the port while running, waits
+500 ms and reopens it with the board powered. Each command has a one-second
+reply deadline with a 20 ms serial read timeout. The final STOP and STATUS
+should leave the board idle. If interrupted, query STATUS or reset before
+repeating the check. Retain the failed run.
+
+Only count bytes from the matching STATUS on each connection. A complete
+window must have consecutive samples, matching device counters and no
+extra bytes. Report excluded prefix lengths separately. A replay can
+check the bytes but cannot prove the elapsed host wait or physical port
+closure. The ordinary `host.capture` path remains data-only.
+
+## Files in each data-only run
 
 | File | Purpose |
 | --- | --- |

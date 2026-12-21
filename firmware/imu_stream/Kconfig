@@ -7,4 +7,8 @@ config SENSORBENCH_QUEUE_STRESS
 	bool "Hold the sender for eight offers per four dequeues (test only)"
 	depends on SENSORBENCH_QUEUED
 
+config SENSORBENCH_CONTROL
+	bool "Start idle and accept binary UART commands"
+	depends on !SENSORBENCH_QUEUE_STRESS && UART_INTERRUPT_DRIVEN
+
 source "Kconfig.zephyr"
