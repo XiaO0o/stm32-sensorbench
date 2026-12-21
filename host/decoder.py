@@ -41,18 +41,26 @@ class Reply:
 
 
 @dataclass(frozen=True)
+class Telemetry:
+    offset: int
+    kind: int
+    payload: bytes
+
+
+@dataclass(frozen=True)
 class Rejection:
     offset: int
     reason: str
 
 
 class Decoder:
-    def __init__(self, *, replies=False):
-        self._replies = replies
+    def __init__(self, *, replies=False, benchmark=False):
+        self._replies = replies or benchmark
+        self._benchmark = benchmark
         self._buffer = bytearray()
         self._offset = 0  # Absolute byte offset of the first buffered byte.
 
-    def feed(self, chunk: bytes) -> list[Frame | Reply | Rejection]:
+    def feed(self, chunk: bytes) -> list[Frame | Reply | Telemetry | Rejection]:
         """Return complete records in wire order and retain only a partial frame."""
         buf = self._buffer
         buf.extend(chunk)
@@ -69,7 +77,10 @@ class Decoder:
 
             offset = self._offset + pos
             reply = self._replies and buf.startswith(REPLY_HEADER, pos)
-            if not reply and not buf.startswith(HEADER, pos):
+            kind = buf[pos + 3]
+            report = (self._benchmark and kind in (4, 5, 6) and buf[pos + 2] == 1
+                      and buf[pos + 4:pos + 6] == b"\x28\x00")
+            if not (reply or report or buf.startswith(HEADER, pos)):
                 records.append(Rejection(offset, "bad_header"))
                 pos += 1
                 continue
@@ -84,7 +95,9 @@ class Decoder:
                 pos += 1
                 continue
 
-            if reply:
+            if report:
+                records.append(Telemetry(offset, kind, bytes(buf[pos + len(HEADER):crc_pos])))
+            elif reply:
                 records.append(Reply(offset, *REPLY.unpack_from(buf, pos + len(HEADER))))
             else:
                 boot, seq, t_us, *axes = PAYLOAD.unpack_from(buf, pos + len(HEADER))

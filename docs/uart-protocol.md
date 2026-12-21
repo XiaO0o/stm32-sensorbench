@@ -92,6 +92,39 @@ parser, preserve incoming bytes and exclude the prefix before that STATUS
 reply from counter reconciliation. Check the boot ID before resuming.
 Closing the host port does not command a stop. A reset starts a new run.
 
+## Benchmark extension
+
+Only builds with `CONFIG_SENSORBENCH_BENCHMARK` accept opcode 04
+(normal) and 05 (delayed). Both start from IDLE. A busy start returns
+result 2 and leaves the active run intact. Use one experiment per START
+and STOP pair. The host sends STATUS, 04 or 05, STOP, then STATUS.
+Keep the UART free of commands between the start reply and STOP.
+
+The board defines the start of measurement as the clock reading just
+after the start reply plus 5,000,000 µs. Count samples in the half-open
+interval [start, start + 60,000,000 µs). Use the same MCU time base for
+read failures, sampled when the error returns. In delayed mode the sender
+requests a 40 ms sleep after every 100th successfully transmitted measured
+frame. Wait timestamps bracket the sleep and include scheduling overhead.
+The board keeps streaming outside the window until STOP, without injection.
+
+After STOP freezes acquisition and the sender drains, the board emits
+one type 04 record, zero or more type 05 records and one type 06 record
+before the ordinary STOP reply. Each has the same 48-byte envelope and
+CRC coverage as an IMU frame. The first two payload words are the start
+request ID at offset 6 and boot ID at offset 10. The remaining fields are
+unsigned little-endian integers with the widths below.
+
+| Type | Offsets 14–45 in order | Meaning |
+| --- | --- | --- |
+| 04 | u64 + 6 × u32 | Window start in µs, measured reads, sends, drops, read errors, conversion errors, final TX timeouts |
+| 05 | 2 × u32 + 3 × u64 | One-based send ordinal, sample sequence, before and after sleep in µs, reserved zero |
+| 06 | u64 + 6 × u32 | STOP reception in µs, first measured sequence, peak buffered depth for measured offers, total injections, requested delay in ms, cadence in frames, window duration in µs |
+
+The report counters reset per experiment. Standard replies retain the
+boot totals, including warm-up and guard frames. A short window, changed
+boot, damaged report or missing event invalidates the attempt.
+
 ## CRC and worked example
 
 Use CRC-16/IBM-3740 (also called CRC-16/CCITT-FALSE).

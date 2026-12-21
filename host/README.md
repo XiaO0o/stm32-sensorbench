@@ -54,6 +54,44 @@ extra bytes. Report excluded prefix lengths separately. A replay can
 check the bytes but cannot prove the elapsed host wait or physical port
 closure. The ordinary `host.capture` path remains data-only.
 
+## Timed trial
+
+Start with an idle [benchmark build](../firmware/imu_stream/README.md#timed-comparison).
+Match the image path to the verified flash operation. The recorder checks
+the local build configuration and the reported variant. It does not read
+back flash. The port below is an example. Enumerate it again after reset.
+
+```sh
+python -m serial.tools.list_ports -v
+python -m host.trial --variant A --load normal --order 1 --image ../../work/day10/a/zephyr/zephyr.bin --port /dev/cu.usbmodem1303 --out captures/01-a-normal
+python -m host.trial --replay captures/01-a-normal --out captures/replay-01
+```
+
+The host listens for 66 s to leave about one second of margin after
+warm-up and measurement. The MCU determines membership. Use a fresh output
+directory for each attempt. `run.json` records the conditions, image and
+source hashes, start time and completion state. Keep failed attempts.
+Preserve both raw directions. The replay checks their hashes, regenerates
+`samples.csv` for the measurement window and writes `summary.json` with
+timing, snapshots, injection events and error counts. Compare both
+outputs with the originals. CRC errors cover the whole stream between
+the start reply and the report because a damaged timestamp is unreliable.
+
+## Compare the recorded runs
+
+From the Git root, choose a new output path. This command only reads
+recorded data. It checks both trace hashes per run, regenerates and
+compares the CSV and JSON, then verifies the planned order and firmware
+consistency. It accepts either the original CSV or its gzip archive.
+
+```sh
+python -m host.compare results/day10/runs --out captures/comparison
+```
+
+The output includes per-run metrics, condition medians, injection
+timestamps and figures. See the [experiment report](../results/day10/README.md)
+for measurement windows, build details and limits.
+
 ## Files in each data-only run
 
 | File | Purpose |

@@ -17,5 +17,6 @@ struct frame_queue_stats {
 /* Copy one complete frame or drop the incoming frame without waiting. */
 int frame_queue_put(const uint8_t frame[IMU_FRAME_SIZE], volatile struct frame_queue_stats *stats);
 int frame_queue_get(uint8_t frame[IMU_FRAME_SIZE], k_timeout_t timeout);
+uint32_t frame_queue_depth(void);
 
 #endif

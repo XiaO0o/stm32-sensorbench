@@ -7,7 +7,10 @@
 #define REQUEST_SIZE 13
 #define REPLY_SIZE 48
 
-enum command { CMD_START = 1, CMD_STOP = 2, CMD_STATUS = 3 };
+enum command {
+	CMD_START = 1, CMD_STOP = 2, CMD_STATUS = 3,
+	CMD_NORMAL = 4, CMD_DELAYED = 5,
+};
 
 struct request {
 	uint32_t id;

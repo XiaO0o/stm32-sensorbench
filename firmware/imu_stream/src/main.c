@@ -7,6 +7,17 @@
 #include <stm32_ll_usart.h>
 
 #include "frame.h"
+#ifdef CONFIG_SENSORBENCH_BENCHMARK
+#include <zephyr/sys/byteorder.h>
+#include "benchmark.h"
+
+static struct benchmark run;
+
+static uint64_t now_us(void)
+{
+	return k_cyc_to_us_floor64(k_cycle_get_64());
+}
+#endif
 #ifdef CONFIG_SENSORBENCH_CONTROL
 #include "control.h"
 #endif
@@ -143,11 +154,32 @@ static bool transmit(const uint8_t frame[IMU_FRAME_SIZE])
 
 static void send_frame(const uint8_t frame[IMU_FRAME_SIZE])
 {
-	if (transmit(frame)) {
+	bool success = transmit(frame);
+
+	if (success) {
 		stats.sent++;
 	} else {
 		stats.tx_timeouts++;
 	}
+#ifdef CONFIG_SENSORBENCH_BENCHMARK
+	/* Classify by acquisition time even when a trailing frame sends late. */
+	if (bench_sent(&run, sys_get_le64(frame + 14), success)) {
+		uint32_t index = run.count++;
+		uint64_t before = now_us();
+
+		k_msleep(STALL_MS);
+		uint64_t after = now_us();
+
+		/* Preserve cadence on overflow. The host rejects a short event log. */
+		if (index < MAX_STALLS) {
+			run.events[index] = (struct stall){
+				.seq = sys_get_le32(frame + 10),
+				.before_us = before,
+				.after_us = after,
+			};
+		}
+	}
+#endif
 }
 
 #ifdef CONFIG_SENSORBENCH_QUEUED
@@ -214,6 +246,9 @@ static bool acquisition_enabled(uint32_t boot_id)
 		if (!request_feed(&parser, byte, &request)) {
 			continue;
 		}
+#ifdef CONFIG_SENSORBENCH_BENCHMARK
+		uint64_t command_us = now_us();
+#endif
 #ifdef CONFIG_SENSORBENCH_QUEUED
 		/* This thread is the only producer. Wait for all accepted frames,
 		 * including direct handoffs and the frame currently on the wire.
@@ -238,7 +273,19 @@ static bool acquisition_enabled(uint32_t boot_id)
 		uint8_t reply[REPLY_SIZE];
 
 		control_reply(reply, &request, &running, &snapshot);
+#ifdef CONFIG_SENSORBENCH_BENCHMARK
+		if (request.opcode == CMD_STOP && run.active) {
+			bench_report(&run, boot_id, command_us, transmit);
+			run.active = false;
+		}
+#endif
 		(void)transmit(reply);
+#ifdef CONFIG_SENSORBENCH_BENCHMARK
+		if (reply[11] == 0 &&
+		    (request.opcode == CMD_NORMAL || request.opcode == CMD_DELAYED)) {
+			bench_begin(&run, &request, now_us());
+		}
+#endif
 		break;
 	}
 	return running;
@@ -274,6 +321,11 @@ int main(void)
 
 		if (result < 0) {
 			stats.read_errors++;
+#ifdef CONFIG_SENSORBENCH_BENCHMARK
+			if (bench_in_window(&run, now_us())) {
+				run.read_errors++;
+			}
+#endif
 			k_msleep(20);
 			continue;
 		}
@@ -283,12 +335,40 @@ int main(void)
 		}
 		/* Never reuse a number after a conversion error, drop or timeout. */
 		sample.seq = stats.reads++;
+#ifdef CONFIG_SENSORBENCH_BENCHMARK
+		bool measured = bench_in_window(&run, sample.t_us);
+
+		if (measured) {
+			if (run.reads == 0) {
+				run.first_seq = sample.seq;
+			}
+			run.reads++;
+		}
+#endif
 		if (imu_encode(frame, boot_id, &sample) != 0) {
 			stats.conversion_errors++;
+#ifdef CONFIG_SENSORBENCH_BENCHMARK
+			if (measured) {
+				run.conversion_errors++;
+			}
+#endif
 			continue;
 		}
 #ifdef CONFIG_SENSORBENCH_QUEUED
+#ifdef CONFIG_SENSORBENCH_BENCHMARK
+		int err_put = frame_queue_put(frame, &stats.queue);
+
+		if (measured) {
+			if (err_put == -ENOMSG) {
+				run.dropped++;
+			}
+			uint32_t depth = frame_queue_depth();
+
+			run.peak = MAX(run.peak, depth);
+		}
+#else
 		frame_queue_put(frame, &stats.queue);
+#endif
 #ifdef CONFIG_SENSORBENCH_QUEUE_STRESS
 		if ((stats.queue.accepted + stats.queue.dropped) % (2 * FRAME_QUEUE_CAPACITY) == 0) {
 			k_sem_give(&drain_batch);

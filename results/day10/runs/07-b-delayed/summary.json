@@ -1,0 +1,308 @@
+{
+  "variant": "B",
+  "load": "delayed",
+  "boot_id": 1856848629,
+  "start_us": 27286299,
+  "end_us": 87286299,
+  "stop_request_us": 88238615,
+  "first_seq": 278,
+  "peak_depth": 2,
+  "counters": {
+    "reads": 3315,
+    "sent": 3315,
+    "dropped": 0,
+    "read_errors": 0,
+    "conversion_errors": 0,
+    "tx_timeouts": 0
+  },
+  "session_deltas": {
+    "reads": 3646,
+    "sent": 3646,
+    "dropped": 0,
+    "read_errors": 0,
+    "conversion_errors": 0,
+    "tx_timeouts": 0
+  },
+  "snapshots": [
+    {
+      "offset": 0,
+      "request_id": 2691490776,
+      "opcode": 3,
+      "result": 0,
+      "running": 0,
+      "queued": 1,
+      "boot_id": 1856848629,
+      "reads": 0,
+      "sent": 0,
+      "dropped": 0,
+      "read_errors": 0,
+      "conversion_errors": 0,
+      "tx_timeouts": 0,
+      "peak_depth": 0
+    },
+    {
+      "offset": 48,
+      "request_id": 2691490777,
+      "opcode": 5,
+      "result": 0,
+      "running": 1,
+      "queued": 1,
+      "boot_id": 1856848629,
+      "reads": 0,
+      "sent": 0,
+      "dropped": 0,
+      "read_errors": 0,
+      "conversion_errors": 0,
+      "tx_timeouts": 0,
+      "peak_depth": 0
+    },
+    {
+      "offset": 176784,
+      "request_id": 2691490778,
+      "opcode": 2,
+      "result": 0,
+      "running": 0,
+      "queued": 1,
+      "boot_id": 1856848629,
+      "reads": 3646,
+      "sent": 3646,
+      "dropped": 0,
+      "read_errors": 0,
+      "conversion_errors": 0,
+      "tx_timeouts": 0,
+      "peak_depth": 2
+    },
+    {
+      "offset": 176832,
+      "request_id": 2691490779,
+      "opcode": 3,
+      "result": 0,
+      "running": 0,
+      "queued": 1,
+      "boot_id": 1856848629,
+      "reads": 3646,
+      "sent": 3646,
+      "dropped": 0,
+      "read_errors": 0,
+      "conversion_errors": 0,
+      "tx_timeouts": 0,
+      "peak_depth": 2
+    }
+  ],
+  "injections": [
+    {
+      "ordinal": 100,
+      "seq": 377,
+      "before_us": 29098840,
+      "after_us": 29138909
+    },
+    {
+      "ordinal": 200,
+      "seq": 477,
+      "before_us": 30908040,
+      "after_us": 30948109
+    },
+    {
+      "ordinal": 300,
+      "seq": 577,
+      "before_us": 32718440,
+      "after_us": 32758509
+    },
+    {
+      "ordinal": 400,
+      "seq": 677,
+      "before_us": 34527640,
+      "after_us": 34567709
+    },
+    {
+      "ordinal": 500,
+      "seq": 777,
+      "before_us": 36336840,
+      "after_us": 36376909
+    },
+    {
+      "ordinal": 600,
+      "seq": 877,
+      "before_us": 38147240,
+      "after_us": 38187309
+    },
+    {
+      "ordinal": 700,
+      "seq": 977,
+      "before_us": 39956440,
+      "after_us": 39996509
+    },
+    {
+      "ordinal": 800,
+      "seq": 1077,
+      "before_us": 41766840,
+      "after_us": 41806909
+    },
+    {
+      "ordinal": 900,
+      "seq": 1177,
+      "before_us": 43576040,
+      "after_us": 43616109
+    },
+    {
+      "ordinal": 1000,
+      "seq": 1277,
+      "before_us": 45386440,
+      "after_us": 45426509
+    },
+    {
+      "ordinal": 1100,
+      "seq": 1377,
+      "before_us": 47195640,
+      "after_us": 47235709
+    },
+    {
+      "ordinal": 1200,
+      "seq": 1477,
+      "before_us": 49004840,
+      "after_us": 49044909
+    },
+    {
+      "ordinal": 1300,
+      "seq": 1577,
+      "before_us": 50815240,
+      "after_us": 50855309
+    },
+    {
+      "ordinal": 1400,
+      "seq": 1677,
+      "before_us": 52624440,
+      "after_us": 52664509
+    },
+    {
+      "ordinal": 1500,
+      "seq": 1777,
+      "before_us": 54434840,
+      "after_us": 54474909
+    },
+    {
+      "ordinal": 1600,
+      "seq": 1877,
+      "before_us": 56244040,
+      "after_us": 56284109
+    },
+    {
+      "ordinal": 1700,
+      "seq": 1977,
+      "before_us": 58054440,
+      "after_us": 58094509
+    },
+    {
+      "ordinal": 1800,
+      "seq": 2077,
+      "before_us": 59863640,
+      "after_us": 59903709
+    },
+    {
+      "ordinal": 1900,
+      "seq": 2177,
+      "before_us": 61674040,
+      "after_us": 61714109
+    },
+    {
+      "ordinal": 2000,
+      "seq": 2277,
+      "before_us": 63483240,
+      "after_us": 63523309
+    },
+    {
+      "ordinal": 2100,
+      "seq": 2377,
+      "before_us": 65292440,
+      "after_us": 65332509
+    },
+    {
+      "ordinal": 2200,
+      "seq": 2477,
+      "before_us": 67102840,
+      "after_us": 67142909
+    },
+    {
+      "ordinal": 2300,
+      "seq": 2577,
+      "before_us": 68912040,
+      "after_us": 68952109
+    },
+    {
+      "ordinal": 2400,
+      "seq": 2677,
+      "before_us": 70722440,
+      "after_us": 70762509
+    },
+    {
+      "ordinal": 2500,
+      "seq": 2777,
+      "before_us": 72531640,
+      "after_us": 72571709
+    },
+    {
+      "ordinal": 2600,
+      "seq": 2877,
+      "before_us": 74342040,
+      "after_us": 74382109
+    },
+    {
+      "ordinal": 2700,
+      "seq": 2977,
+      "before_us": 76151240,
+      "after_us": 76191309
+    },
+    {
+      "ordinal": 2800,
+      "seq": 3077,
+      "before_us": 77960440,
+      "after_us": 78000509
+    },
+    {
+      "ordinal": 2900,
+      "seq": 3177,
+      "before_us": 79770840,
+      "after_us": 79810909
+    },
+    {
+      "ordinal": 3000,
+      "seq": 3277,
+      "before_us": 81580040,
+      "after_us": 81620109
+    },
+    {
+      "ordinal": 3100,
+      "seq": 3377,
+      "before_us": 83390440,
+      "after_us": 83430509
+    },
+    {
+      "ordinal": 3200,
+      "seq": 3477,
+      "before_us": 85199640,
+      "after_us": 85239709
+    },
+    {
+      "ordinal": 3300,
+      "seq": 3577,
+      "before_us": 87010040,
+      "after_us": 87050109
+    }
+  ],
+  "prefix_bytes": 0,
+  "errors": [],
+  "session_unparsed_bytes": 0,
+  "session_bad_crc": 0,
+  "metrics": {
+    "eligible": 3314,
+    "excluded": 0,
+    "p95_ms": 1.9307692307692292,
+    "max_ms": 1.9407692307692308,
+    "pauses": 0,
+    "acquired_hz": 55.25,
+    "delivered_hz": 55.25,
+    "delivered": 3315,
+    "missing_seq": 0,
+    "duplicates": 0
+  }
+}

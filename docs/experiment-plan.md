@@ -1,6 +1,8 @@
 # Does a blocked UART change IMU acquisition timing?
 
-**Planned experiment. All 12 comparison runs are pending.** The primary question
+**All 12 comparison runs completed on December 21, 2026.**
+See the [hardware report and replay instructions](../results/day10/README.md).
+The following plan records the controls and acceptance criteria. The primary question
 is whether separating acquisition from transmission reduces long pauses at
 52 Hz. A queue can add delay, consume RAM and discard frames. Either design
 may perform better, or the evidence may be inconclusive.
@@ -67,6 +69,14 @@ Compare the exact build's `zephyr.dts` with the board wiring before relying
 on the bus and data-ready pin.
 
 ## Core hardware runs
+
+For the [Day 10 recorder](../host/README.md#timed-trial), fix the order
+before the first trial. Run A in N D D N N D order and B in D N N D D N
+order (N = normal, D = delayed). The single change of firmware reduces
+reflashing. Architecture is confounded with block order, so uncontrolled
+time drift remains a limitation. Keep the same cable, board, host and
+physical position. Record retries separately. Use linear interpolation
+at rank 0.95 × (n − 1) in zero-based sorted absolute errors.
 
 | Condition | Output rate | Extra sender delay | Repeats | Measured per repeat |
 | --- | --- | --- | --- | --- |

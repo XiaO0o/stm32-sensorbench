@@ -1,10 +1,43 @@
 # SensorBench
 
-**How much does a UART stall disturb six-axis sampling on an STM32?**
-SensorBench will compare two ways to send the same IMU data at 52 Hz and
-measure the timing and data loss trade-offs on a real board.
+**Can an STM32 keep sampling a six-axis IMU while its UART sender sleeps?**
+SensorBench compares a synchronous loop with two Zephyr threads connected
+by a four-frame queue. It records MCU timestamps, preserves the raw UART
+stream and replays each trial in Python.
 
-**Status — both transmit paths and serial controls verified on hardware.**
+In [12 hardware trials](results/day10/README.md) at a nominal 52 Hz,
+the sender waited 40 ms after every 100 successful data frames in the
+delayed condition. The synchronous loop had **32 acquisition intervals
+over 38.46 ms per minute**. The queued build had **zero** and used
+1,400 more bytes of linked RAM. Its P95 absolute interval error was
+0.600 ms higher under both loads.
+
+![Acquisition intervals around each injected sender wait](results/day10/events.png)
+
+Offset 0 marks the sample that triggered the wait. At +1, the median
+interval was 44.80 ms for the synchronous loop and 18.49 ms for the
+queued build. Each of the 99 waits in the queued build contained two
+new acquisition timestamps. This measures sampling on the board.
+End-to-end latency remains unmeasured.
+
+## Replay the experiment
+
+From the repository root with the [Python 3.12 environment](host/README.md#reproduce-the-offline-run)
+active, choose a fresh output directory. No board is needed for replay.
+
+```sh
+python -m host.compare results/day10/runs --out captures/comparison
+```
+
+The command checks the raw recordings against the saved summaries and
+sample tables, then regenerates [per-run metrics](results/day10/runs.csv),
+[condition medians](results/day10/medians.csv), [wait timestamps](results/day10/waits.csv)
+and [comparison figures](results/day10/README.md). For a hardware rerun,
+see the [build and measurement procedure](results/day10/README.md#reproduction-on-hardware)
+and [experiment plan](docs/experiment-plan.md).
+
+## Hardware and protocol checks
+
 The [synchronous sender](results/day7/README.md) and
 [queued sender](results/day8/README.md) each delivered 828 consecutive
 CRC-valid frames in separate functional checks. A deliberate
@@ -20,8 +53,8 @@ booted Zephyr v4.5.0 and printed Hello World at 115200 8N1. The
 ISM330DHCX `WHO_AM_I` register over I2C2. The [six-axis firmware](firmware/imu_sample/README.md)
 captured three [10-second motion windows](results/day4/README.md).
 The MCU observed about 55.25 Hz with both channels configured for 52 Hz.
-The sensor's frequency correction gives a similar estimate. The A/B
-comparison is pending.
+The sensor's frequency correction gives a similar estimate. Both
+builds use the nominal 52 Hz period as the timing reference.
 
 The [UART v1 specification](docs/uart-protocol.md) defines a 48-byte
 data frame. Verify the [synthetic fixtures](tests/fixtures/uart_v1/cases.json)
@@ -61,37 +94,13 @@ Project work covers acquisition, the two transmit paths, framing, error
 counters, Python decoding and automated tests. The host tools use
 pyserial, pytest, NumPy and Matplotlib.
 
-## What the comparison will show
+## Scope
 
-At 52 Hz the nominal period is 19.23 ms. A 40 ms pause in the sender spans
-more than two periods. Version A can keep the next read waiting. Version B
-can absorb a short stall, but uses RAM and can build up latency. A full queue
-drops the newest frame and increments a counter.
-
-We will measure normal operation and a pause after every 100 transmitted
-data frames. Three repeats per condition give 12 planned hardware runs.
-Board timestamps measure acquisition timing. USB buffering and host scheduling
-can change when the same frames reach Python. A smoother trace alone cannot
-establish a win if samples are missing.
-
-See the [experiment plan](docs/experiment-plan.md) for the controls, acceptance
-criteria, metrics and evidence required to compare both versions.
-
-## Reproduction milestones
-
-1. Pin the Zephyr revision and toolchain. Cross-compile the upstream Hello
-   World sample for `b_u585i_iot02a` without a board.
-2. Verify the board, serial output and IMU locally. Check all six axes at
-   52 Hz before specifying the wire format.
-3. Exercise the decoder with labelled synthetic inputs, then test the serial
-   controls on hardware. Preserve a reproducible revision of each firmware
-   variant and collect the 52 Hz runs.
-4. Publish verified build and test steps, a system diagram, representative
-   raw data, a comparison plot and a report with limitations.
-
-The first comparison excludes wireless, ROS 2, a GUI and cloud services.
-GitHub Actions will cover builds and offline tests. Physical tests will run
-on a connected machine.
+The tests cover one stationary B-U585I-IOT02A and a software delay in the
+sender. Both builds delivered every numbered sample in the measured windows.
+The sequence counter starts after a fresh read, so it cannot reveal sensor
+updates overwritten between reads. A longer stall can fill the queue.
+When full, B drops the newest sample and increments a counter.
 
 The [engineering log](docs/progress.md) is in Chinese. [Contributor guidance](AGENTS.md)
 describes the daily workflow.

@@ -11,4 +11,8 @@ config SENSORBENCH_CONTROL
 	bool "Start idle and accept binary UART commands"
 	depends on !SENSORBENCH_QUEUE_STRESS && UART_INTERRUPT_DRIVEN
 
+config SENSORBENCH_BENCHMARK
+	bool "Enable timed IMU experiments and post-run telemetry"
+	depends on SENSORBENCH_CONTROL
+
 source "Kconfig.zephyr"

@@ -1,0 +1,308 @@
+{
+  "variant": "B",
+  "load": "delayed",
+  "boot_id": 1856848629,
+  "start_us": 292248492,
+  "end_us": 352248492,
+  "stop_request_us": 353200814,
+  "first_seq": 14861,
+  "peak_depth": 2,
+  "counters": {
+    "reads": 3315,
+    "sent": 3315,
+    "dropped": 0,
+    "read_errors": 0,
+    "conversion_errors": 0,
+    "tx_timeouts": 0
+  },
+  "session_deltas": {
+    "reads": 3646,
+    "sent": 3646,
+    "dropped": 0,
+    "read_errors": 0,
+    "conversion_errors": 0,
+    "tx_timeouts": 0
+  },
+  "snapshots": [
+    {
+      "offset": 0,
+      "request_id": 1105433442,
+      "opcode": 3,
+      "result": 0,
+      "running": 0,
+      "queued": 1,
+      "boot_id": 1856848629,
+      "reads": 14583,
+      "sent": 14583,
+      "dropped": 0,
+      "read_errors": 0,
+      "conversion_errors": 0,
+      "tx_timeouts": 0,
+      "peak_depth": 2
+    },
+    {
+      "offset": 48,
+      "request_id": 1105433443,
+      "opcode": 5,
+      "result": 0,
+      "running": 1,
+      "queued": 1,
+      "boot_id": 1856848629,
+      "reads": 14583,
+      "sent": 14583,
+      "dropped": 0,
+      "read_errors": 0,
+      "conversion_errors": 0,
+      "tx_timeouts": 0,
+      "peak_depth": 2
+    },
+    {
+      "offset": 176784,
+      "request_id": 1105433444,
+      "opcode": 2,
+      "result": 0,
+      "running": 0,
+      "queued": 1,
+      "boot_id": 1856848629,
+      "reads": 18229,
+      "sent": 18229,
+      "dropped": 0,
+      "read_errors": 0,
+      "conversion_errors": 0,
+      "tx_timeouts": 0,
+      "peak_depth": 2
+    },
+    {
+      "offset": 176832,
+      "request_id": 1105433445,
+      "opcode": 3,
+      "result": 0,
+      "running": 0,
+      "queued": 1,
+      "boot_id": 1856848629,
+      "reads": 18229,
+      "sent": 18229,
+      "dropped": 0,
+      "read_errors": 0,
+      "conversion_errors": 0,
+      "tx_timeouts": 0,
+      "peak_depth": 2
+    }
+  ],
+  "injections": [
+    {
+      "ordinal": 100,
+      "seq": 14960,
+      "before_us": 294059840,
+      "after_us": 294099909
+    },
+    {
+      "ordinal": 200,
+      "seq": 15060,
+      "before_us": 295870240,
+      "after_us": 295910309
+    },
+    {
+      "ordinal": 300,
+      "seq": 15160,
+      "before_us": 297679440,
+      "after_us": 297719509
+    },
+    {
+      "ordinal": 400,
+      "seq": 15260,
+      "before_us": 299489840,
+      "after_us": 299529909
+    },
+    {
+      "ordinal": 500,
+      "seq": 15360,
+      "before_us": 301299040,
+      "after_us": 301339109
+    },
+    {
+      "ordinal": 600,
+      "seq": 15460,
+      "before_us": 303109440,
+      "after_us": 303149509
+    },
+    {
+      "ordinal": 700,
+      "seq": 15560,
+      "before_us": 304918640,
+      "after_us": 304958709
+    },
+    {
+      "ordinal": 800,
+      "seq": 15660,
+      "before_us": 306727840,
+      "after_us": 306767909
+    },
+    {
+      "ordinal": 900,
+      "seq": 15760,
+      "before_us": 308538240,
+      "after_us": 308578309
+    },
+    {
+      "ordinal": 1000,
+      "seq": 15860,
+      "before_us": 310347440,
+      "after_us": 310387509
+    },
+    {
+      "ordinal": 1100,
+      "seq": 15960,
+      "before_us": 312157840,
+      "after_us": 312197909
+    },
+    {
+      "ordinal": 1200,
+      "seq": 16060,
+      "before_us": 313967040,
+      "after_us": 314007109
+    },
+    {
+      "ordinal": 1300,
+      "seq": 16160,
+      "before_us": 315777440,
+      "after_us": 315817509
+    },
+    {
+      "ordinal": 1400,
+      "seq": 16260,
+      "before_us": 317586640,
+      "after_us": 317626709
+    },
+    {
+      "ordinal": 1500,
+      "seq": 16360,
+      "before_us": 319397040,
+      "after_us": 319437109
+    },
+    {
+      "ordinal": 1600,
+      "seq": 16460,
+      "before_us": 321206240,
+      "after_us": 321246309
+    },
+    {
+      "ordinal": 1700,
+      "seq": 16560,
+      "before_us": 323015440,
+      "after_us": 323055509
+    },
+    {
+      "ordinal": 1800,
+      "seq": 16660,
+      "before_us": 324825840,
+      "after_us": 324865909
+    },
+    {
+      "ordinal": 1900,
+      "seq": 16760,
+      "before_us": 326635040,
+      "after_us": 326675109
+    },
+    {
+      "ordinal": 2000,
+      "seq": 16860,
+      "before_us": 328445440,
+      "after_us": 328485509
+    },
+    {
+      "ordinal": 2100,
+      "seq": 16960,
+      "before_us": 330254640,
+      "after_us": 330294709
+    },
+    {
+      "ordinal": 2200,
+      "seq": 17060,
+      "before_us": 332065040,
+      "after_us": 332105109
+    },
+    {
+      "ordinal": 2300,
+      "seq": 17160,
+      "before_us": 333874240,
+      "after_us": 333914309
+    },
+    {
+      "ordinal": 2400,
+      "seq": 17260,
+      "before_us": 335683440,
+      "after_us": 335723509
+    },
+    {
+      "ordinal": 2500,
+      "seq": 17360,
+      "before_us": 337493840,
+      "after_us": 337533909
+    },
+    {
+      "ordinal": 2600,
+      "seq": 17460,
+      "before_us": 339303040,
+      "after_us": 339343109
+    },
+    {
+      "ordinal": 2700,
+      "seq": 17560,
+      "before_us": 341113440,
+      "after_us": 341153509
+    },
+    {
+      "ordinal": 2800,
+      "seq": 17660,
+      "before_us": 342922640,
+      "after_us": 342962709
+    },
+    {
+      "ordinal": 2900,
+      "seq": 17760,
+      "before_us": 344733040,
+      "after_us": 344773109
+    },
+    {
+      "ordinal": 3000,
+      "seq": 17860,
+      "before_us": 346542240,
+      "after_us": 346582309
+    },
+    {
+      "ordinal": 3100,
+      "seq": 17960,
+      "before_us": 348352640,
+      "after_us": 348392709
+    },
+    {
+      "ordinal": 3200,
+      "seq": 18060,
+      "before_us": 350161840,
+      "after_us": 350201909
+    },
+    {
+      "ordinal": 3300,
+      "seq": 18160,
+      "before_us": 351971040,
+      "after_us": 352011109
+    }
+  ],
+  "prefix_bytes": 0,
+  "errors": [],
+  "session_unparsed_bytes": 0,
+  "session_bad_crc": 0,
+  "metrics": {
+    "eligible": 3314,
+    "excluded": 0,
+    "p95_ms": 1.9307692307692292,
+    "max_ms": 1.9407692307692308,
+    "pauses": 0,
+    "acquired_hz": 55.25,
+    "delivered_hz": 55.25,
+    "delivered": 3315,
+    "missing_seq": 0,
+    "duplicates": 0
+  }
+}
