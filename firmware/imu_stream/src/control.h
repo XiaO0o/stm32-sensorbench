@@ -10,6 +10,7 @@
 enum command {
 	CMD_START = 1, CMD_STOP = 2, CMD_STATUS = 3,
 	CMD_NORMAL = 4, CMD_DELAYED = 5,
+	CMD_RATE_26 = 6, CMD_RATE_104 = 7, CMD_SOAK_52 = 8,
 };
 
 struct request {
@@ -32,6 +33,9 @@ struct snapshot {
 	uint32_t tx_timeouts;
 	uint32_t peak_depth;
 	bool queued;
+#ifdef CONFIG_SENSORBENCH_STABILITY
+	bool rate_error;
+#endif
 };
 
 /* Feed bytes in wire order. Only a complete CRC-valid request returns true. */

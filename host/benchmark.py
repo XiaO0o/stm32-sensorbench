@@ -13,10 +13,15 @@ from .decoder import FRAME_SIZE, Decoder, Frame, Rejection, Reply, Telemetry
 from .timing import Timeline
 
 LOADS = {"normal": 4, "delayed": 5}
+# Nominal Hz -> (start opcode, measured seconds, CTRL1_XL, CTRL2_G).
+STABILITY = {
+    26: (6, 600, 0x28, 0x24),
+    104: (7, 600, 0x48, 0x44),
+    52: (8, 1800, 0x38, 0x34),
+}
 SUMMARY = Struct("<IIQ6I")
 EVENT = Struct("<4IQQQ")
 PERIOD_MS = 1000 / 52
-WINDOW_US = 60_000_000
 MASK = 0xFFFFFFFF
 COUNTERS = ("reads", "sent", "dropped", "read_errors", "conversion_errors", "tx_timeouts")
 
@@ -26,10 +31,20 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def exchange(rx, tx, variant, load):
+def profile(variant, load, stability_hz):
+    """Return the start opcode, nominal rate and measured seconds."""
+    if stability_hz is None:
+        return LOADS[load], 52, 60
+    require(variant == "B" and load == "normal" and stability_hz in STABILITY,
+            "invalid stability profile")
+    opcode, seconds, _, _ = STABILITY[stability_hz]
+    return opcode, stability_hz, seconds
+
+
+def exchange(rx, tx, variant, opcode):
     """Separate the four replies, the data region and the post-drain reports."""
     rid = int.from_bytes(tx[6:10], "little")
-    ops = (STATUS, LOADS[load], STOP, STATUS)
+    ops = (STATUS, opcode, STOP, STATUS)
     ids = [(rid + i) & MASK for i in range(4)]
     require(tx == b"".join(request(i, op) for i, op in zip(ids, ops)), "invalid TX trace")
     decoder = Decoder(benchmark=True)
@@ -66,12 +81,12 @@ def exchange(rx, tx, variant, load):
     return replies, reports, data
 
 
-def measure(samples, start, first_seq, counts):
+def measure(samples, start, first_seq, counts, hz=52, seconds=60):
     """Keep long consecutive intervals. A gap breaks adjacency only at that gap."""
     timeline = Timeline()
     rows, dt, unique = [], [], set()
     for f in samples:
-        if not start <= f.t_us < start + WINDOW_US:
+        if not start <= f.t_us < start + seconds * 1_000_000:
             continue
         require(((f.seq - first_seq) & MASK) < counts["reads"], "sequence outside window")
         event, interval = timeline.observe(f)
@@ -84,23 +99,32 @@ def measure(samples, start, first_seq, counts):
     require(dt, "no eligible intervals")
     require(len(unique) <= counts["sent"] + counts["tx_timeouts"], "too many samples")
     intervals = np.asarray(dt) / 1000
-    errors = np.abs(intervals - PERIOD_MS)
+    period_ms = 1000 / hz
+    errors = np.abs(intervals - period_ms)
     metrics = dict(eligible=len(dt), excluded=len(rows) - 1 - len(dt),
                    p95_ms=float(np.percentile(errors, 95, method="linear")),
-                   max_ms=float(errors.max()), pauses=int(np.sum(intervals > 2 * PERIOD_MS)),
-                   acquired_hz=counts["reads"] / 60, delivered_hz=len(unique) / 60,
+                   max_ms=float(errors.max()), pauses=int(np.sum(intervals > 2 * period_ms)),
+                   acquired_hz=counts["reads"] / seconds, delivered_hz=len(unique) / seconds,
                    delivered=len(unique), missing_seq=timeline.missing_seq,
                    duplicates=len(rows) - len(unique))
     return metrics, rows
 
 
-def analyze(rx, tx, variant, load):
-    replies, reports, data = exchange(rx, tx, variant, load)
+def analyze(rx, tx, variant, load, stability_hz=None):
+    opcode, hz, seconds = profile(variant, load, stability_hz)
+    replies, reports, data = exchange(rx, tx, variant, opcode)
     before, after = replies[1:3]
     _, boot, start, *values = SUMMARY.unpack(reports[0].payload)
     _, _, stop, first, peak, n, delay, cadence, duration = SUMMARY.unpack(reports[-1].payload)
-    require(stop >= start + WINDOW_US and duration == WINDOW_US, "short measurement")
-    require(delay == (40 if load == "delayed" else 0) and cadence == 100, "wrong load")
+    end_us = start + seconds * 1_000_000
+    require(stop >= end_us and duration == end_us - start, "wrong measurement duration")
+    if stability_hz is None:
+        require(delay == (40 if load == "delayed" else 0) and cadence == 100, "wrong load")
+    else:
+        # Stability runs carry both sensor readbacks in the unused cadence word.
+        rate, xl, g = Struct("<HBB").unpack_from(reports[-1].payload, 32)
+        require(rate == hz and (xl & 0xFC, g) == STABILITY[hz][2:], "wrong IMU settings")
+        require(delay == n == 0, "unexpected delay")
     require(peak <= after.peak_depth <= (4 if variant == "B" else 0), "invalid queue depth")
     counts = dict(zip(COUNTERS, values))
     total = {k: (getattr(after, k) - getattr(before, k)) & MASK for k in COUNTERS}
@@ -114,13 +138,13 @@ def analyze(rx, tx, variant, load):
     samples = [r for r in data if isinstance(r, Frame)]
     require(all(f.boot_id == boot for f in samples), "MCU reset in stream")
     errors = [asdict(r) for r in data if isinstance(r, Rejection)]
-    require(samples and samples[0].t_us < start and samples[-1].t_us >= start + WINDOW_US,
+    require(samples and samples[0].t_us < start and samples[-1].t_us >= end_us,
             "missing warm-up or trailing guard")
     for f in samples:
         require(((f.seq - before.reads) & MASK) < total["reads"], "sequence outside run")
         inside = ((f.seq - first) & MASK) < counts["reads"]
-        require(inside == (start <= f.t_us < start + WINDOW_US), "window mismatch")
-    metrics, rows = measure(samples, start, first, counts)
+        require(inside == (start <= f.t_us < end_us), "window mismatch")
+    metrics, rows = measure(samples, start, first, counts, hz, seconds)
     require(n == len(reports) - 2 == (counts["sent"] // cadence if delay else 0),
             "injection count mismatch")
     events = []
@@ -137,19 +161,28 @@ def analyze(rx, tx, variant, load):
         last = end
     data_bytes = reports[0].offset - before.offset - FRAME_SIZE
     summary = dict(variant=variant, load=load, boot_id=boot, start_us=start,
-                   end_us=start + WINDOW_US, stop_request_us=stop, first_seq=first,
+                   end_us=end_us, stop_request_us=stop, first_seq=first,
                    peak_depth=peak, counters=counts, session_deltas=total,
                    snapshots=[asdict(r) for r in replies], injections=events,
                    prefix_bytes=replies[0].offset, errors=errors,
                    session_unparsed_bytes=data_bytes - len(samples) * FRAME_SIZE,
                    session_bad_crc=sum(e["reason"] == "bad_crc" for e in errors),
                    metrics=metrics)
+    if stability_hz is not None:
+        anomalies = []
+        for row in rows:
+            event, dt = row[-2:]
+            if event not in ("start", "next") or (dt is not None and dt * hz > 2_000_000):
+                anomalies.append(dict(seq=row[2], t_us=row[3], elapsed_us=row[3] - start,
+                                      event="pause" if event == "next" else event, dt_us=dt))
+        summary.update(nominal_hz=hz, measured_s=seconds, resets=0,
+                       ctrl1_xl=xl, ctrl2_g=g, anomalies=anomalies)
     return summary, rows
 
 
-def replay(source, output, variant, load):
+def replay(source, output, variant, load, stability_hz=None):
     result, rows = analyze((source / "rx.bin").read_bytes(), (source / "tx.bin").read_bytes(),
-                           variant, load)
+                           variant, load, stability_hz)
     with (output / "samples.csv").open("x", encoding="utf-8", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(FIELDS)

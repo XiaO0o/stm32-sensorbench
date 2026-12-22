@@ -15,4 +15,8 @@ config SENSORBENCH_BENCHMARK
 	bool "Enable timed IMU experiments and post-run telemetry"
 	depends on SENSORBENCH_CONTROL
 
+config SENSORBENCH_STABILITY
+	bool "Enable queued 26, 104 and 52 Hz long runs"
+	depends on SENSORBENCH_BENCHMARK && SENSORBENCH_QUEUED
+
 source "Kconfig.zephyr"

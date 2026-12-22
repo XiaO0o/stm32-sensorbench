@@ -1,6 +1,23 @@
 # SensorBench 开发日志
 
-## 2026-12-21 · Day 10 · 52 Hz 对照实验（实测 12/12，本地验收通过，待提交）
+## 2026-12-21 · Day 11 · B 版多频率与稳定性（实测 3/3，本地验收通过，待提交）
+
+- **起点**　用户提前开始 Day 11，创建 [Issue #17](https://github.com/XiaO0o/stm32-sensorbench/issues/17)，从同步的 `main`（`4118931`）创建 `feat/imu-stability`。本阶段尚未提交。按[扩展实验计划](experiment-plan.md#rate-and-stability-extension)，静置、正常发送，26 和 104 Hz 各连续 600 秒，最后选 52 Hz 对照 Day 10 连续测 1,800 秒。各轮先预热 5 秒，单独存档，不拼接中断记录。
+- **实现**　[同一份 B 固件](../firmware/imu_stream/README.md#queued-stability-build)只在空闲时用 Zephyr 驱动切换两个通道的输出数据率，核对 CTRL1_XL 和 CTRL2_G 后才回复成功。新增[命令 06、07、08](uart-protocol.md#queued-stability-runs)。采样帧不变，长测报告用原注入间隔字段保存标称频率和实际寄存器值。[主机工具](../host/README.md#rate-and-stability-trials)按配置验证命令、窗口、读回值和统计量，标记可定位的异常。
+- **构建**　Zephyr v4.5.0（`41d10b5`）、SDK 1.0.1，按固件说明在仓库外 `work/day11-check.JWrxUjyp/{stability,a,b,qemu}` 构建。长测版 Flash 28,708 B、RAM 9,488 B，BIN SHA-256 为 `3a1b535aceb910d633bf992795eae3ad890d8d0387988515c146c21e96f8e7f4`。三个实板构建通过 ELF、HEX、BIN 和设备树核对。修改共享代码后原 A/B 配置的镜像大小不变但哈希变化，复现旧镜像请用 `4118931`。
+- **离线测试**　QEMU Cortex-M3 15 项通过，`python -m pytest -q` 84 项通过，`python tests/uart_vectors.py` 13 组及 `python -m pip check` 通过。额外在内存模拟三个完整标称数据流，核对窗口帧数、有效速率和异常列表。Day 9 两版控制摘要一致，Day 10 归档校验 60 项通过，`python -m host.compare` 回放 12 轮生成的 7 个文件与归档逐字节一致。这些均非 Day 11 实测。
+- **烧录前预检**　CubeProgrammer 2.24.0 识别单块 B-U585I-IOT02A，ST-LINK V3J8M3。端口 `/dev/cu.usbmodem1303` 的 STATUS 返回 IDLE、B 版、启动标识 1856848629、累计读发各 21,874，与 Day 10 最后回复一致。记录在仓库外 `work/day11-hardware.syjAut13/before-stability`。
+- **烧录与连接**　用户通过 CN8 使用 STM32CubeProgrammer 2.24.0 在复位下以 1000 kHz 写入 `work/day11-check.JWrxUjyp/stability/zephyr/zephyr.bin`（28,708 B）。校验与软件复位成功，重新枚举到唯一 STLINK-V3，端口 `/dev/cu.usbmodem1303`。STATUS 确认 B 版、IDLE、新启动标识 1872307825，计数全为 0。记录位于仓库外 `work/day11-hardware.syjAut13`。按[实验命令](../results/day11/README.md#reproduce-on-hardware)逐轮采集并比较回放，使用 `caffeinate -i` 仅在采集期间阻止闲置睡眠。
+- **26 Hz 实测**　[第一轮](../results/day11/runs/01-b-26hz)测量 600 秒，寄存器 0x28、0x24。采集与交付 16,577 帧，27.628 Hz，16,576 个有效间隔，P95 和最大绝对误差均为 3.162 ms，长停顿、队列峰值及各类错误均为 0。STOP 后为 IDLE。独立复算原始字节、序号、时间戳和误差，通过回放及压缩归档校验。
+- **104 Hz 实测**　[第二轮](../results/day11/runs/02-b-104hz)测量 600 秒，寄存器 0x48、0x44。采集与交付 66,313 帧，110.522 Hz，66,312 个有效间隔，P95 和最大绝对误差均为 0.715 ms。未观察到长停顿、缺号、重复、CRC 错误、丢弃、读取或转换失败、发送超时。窗口队列峰值为 0，开机累计峰值为 1。STOP 后 IDLE，回放、独立复算及压缩归档核对通过。
+- **52 Hz 实测**　[第三轮](../results/day11/runs/03-b-52hz)连续测量 1,800 秒，寄存器 0x38、0x34。采集与交付 99,465 帧，55.258 Hz，99,464 个有效间隔，P95 和最大绝对误差均为 1.931 ms。180 个连续 10 秒窗口各收到 552 或 553 帧。窗口队列峰值 0，未观察到长停顿或错误。最终 STATUS 确认 IDLE，本次启动累计读取和发送各 183,744 帧（包括预热和保护时间）。保留长测版固件。
+- **验收**　三轮同一启动标识，合计测量 3,000 秒、182,355 帧、182,352 个有效间隔。各轮均无排除间隔、重启、序号缺口、重复、CRC 错误、读取失败、转换失败、发送超时或队列丢弃。实测速率比标称值高约 6.3%，未独立校准时钟。详见[实测报告与限制](../results/day11/README.md)。没有把三轮当作一次连续 50 分钟测试。
+- **归档与复验**　逐轮回放，通过独立字节解析核对双向 CRC、寄存器、六轴、时间戳、序号、计数和误差。15 个归档文件的 SHA-256 核对通过。按[离线复现命令](../results/day11/README.md#offline-reproduction)运行 `python -m host.stability`，原始目录和归档分别重建的两张统计表和 PNG、SVG 逐字节一致，300 个分段与整轮计数相符。新增分段与压缩回放测试后 pytest 共 86 项通过。
+- **下一步**　在 Git 根目录检查 `git status -sb` 及 `git diff --cached --stat`，核对内置终端，保持 `feat/imu-stability`。由用户逐步暂存、提交、推送并发起关联 #17 的 PR。未开始 Day 12。
+
+## 2026-12-21 · Day 10 · 52 Hz 对照实验（实测 12/12，已合并）
+
+- **最终同步**　用户提交并推送 `0facb49`，合并 [PR #16](https://github.com/XiaO0o/stm32-sensorbench/pull/16)，[Issue #15](https://github.com/XiaO0o/stm32-sensorbench/issues/15) 已关闭。主分支快进至 `4118931`，文件树与实测代码提交一致。该版本独立重建的两版 BIN、HEX、设备树和配置与实测构建一致。QEMU 13 项、pytest 69 项及 12 轮离线复现通过。以下保留提交前的记录。
 
 - **起点**　用户提前开始 Day 10，创建 [Issue #15](https://github.com/XiaO0o/stm32-sensorbench/issues/15)，从已同步的 `main`（`a9feb52`）创建 `feat/imu-benchmark`。尚未提交或推送。
 - **方案**　按[固定顺序](experiment-plan.md#core-hardware-runs)先 A 后 B，组内交替安排正常和延迟。两版各烧录一次，命令选择工况。MCU 预热 5 秒，按采集时间取左闭右开 60 秒窗口，主机多监听约 1 秒。延迟组每成功发送 100 个窗口内数据帧，发送路径请求休眠 40 ms。STOP 排空后回传板端计数、缓冲峰值和注入前后时间戳。

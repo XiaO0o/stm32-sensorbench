@@ -127,7 +127,30 @@ revisions, repeatable analysis steps, a per-run table, a comparison plot and
 limitations. Report unavailable metrics as unmeasured. There is no required
 winner or assumed performance threshold.
 
-If time permits, run B normally at 26 Hz and 104 Hz for 10 minutes each.
-Start a new run after each rate change. Run one fixed configuration for
-30 minutes and report duration, resets, errors, peak queue depth and anomaly
-times. Keep these results separate from the core comparison.
+## Rate and stability extension
+
+All three planned windows completed on December 21, 2026.
+See the [measurements and replay instructions](../results/day11/README.md).
+
+[Issue #17](https://github.com/XiaO0o/stm32-sensorbench/issues/17) extends
+the queued design. Keep the Day 10 comparison and all its inputs separate.
+Use one [stability build](../firmware/imu_stream/README.md#queued-stability-build)
+with the same ranges, queue and UART settings. Keep the board stationary.
+Run in the order below with no injected stalls. Allow 5 s of warm-up
+before each continuous measurement. Use a separate directory per attempt.
+
+| Run | Nominal rate | Window | Nominal T |
+| --- | ---: | ---: | ---: |
+| Low | 26 Hz | 600 s | 38.462 ms |
+| High | 104 Hz | 600 s | 9.615 ms |
+| Stability | 52 Hz | 1,800 s | 19.231 ms |
+
+The 52 Hz setting provides a reference to the original normal-load runs.
+Validate both readbacks, timestamps, boot ID, duration, counter balance
+and final drain before accepting a run. Never join partial attempts.
+Keep the original bytes and failure reason for each interruption.
+Apply the same metrics using T = 1000 / nominal Hz in ms and each
+window's duration. Report peak queue depth, observed resets and anomaly
+times where available. Separate acquisition events from corrupt byte offsets
+and aggregate counters. A completed measurement may contain errors.
+One run per profile cannot establish long-term reliability.

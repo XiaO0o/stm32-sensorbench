@@ -41,8 +41,9 @@ Zephyr v4.5.0 (`41d10b59730406bbab4ca9f1fbbe9e96aafb4966`), SDK 1.0.1
 and the [two benchmark builds](../../firmware/imu_stream/README.md#timed-comparison).
 Both images use the same source tree, with `queued.conf` added only for B.
 The source baseline was [a9feb52](https://github.com/XiaO0o/stm32-sensorbench/commit/a9feb52184688e29a677756de03f7e03da373957).
-The benchmark changes were local at capture time. Rebuild from the
-revision containing these results. Each recording identifies the exact
+The benchmark changes were local at capture time. To reproduce the images,
+use [the verified Day 10 revision](https://github.com/XiaO0o/stm32-sensorbench/tree/4118931ec0d29ccc1472de27afd7f0e25a9a2dff).
+Later firmware changes can produce different binaries. Each recording identifies the exact
 firmware inputs, generated configuration and BIN by SHA-256.
 
 | Build | Flash (B) | Linked RAM (B) | BIN SHA-256 |

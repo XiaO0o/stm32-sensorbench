@@ -5,18 +5,55 @@
 
 #include "benchmark.h"
 
+#ifdef CONFIG_SENSORBENCH_STABILITY
+uint16_t bench_rate_hz(uint8_t opcode)
+{
+	switch (opcode) {
+	case CMD_RATE_26:
+		return 26;
+	case CMD_RATE_104:
+		return 104;
+	case CMD_SOAK_52:
+		return 52;
+	default:
+		return 0;
+	}
+}
+
+bool bench_rate_matches(uint16_t hz, uint8_t xl, uint8_t g)
+{
+	/* Both ODR fields occupy bits 7:4. Keep +/-4 g and +/-500 dps. */
+	uint8_t odr = hz == 26 ? 0x20 : hz == 52 ? 0x30 : hz == 104 ? 0x40 : 0;
+
+	return odr != 0 && (xl & 0xFC) == (odr | 0x08) && g == (odr | 0x04);
+}
+#endif
+
+static uint32_t duration_us(const struct benchmark *run)
+{
+#ifdef CONFIG_SENSORBENCH_STABILITY
+	if (run->rate_hz != 0) {
+		return run->rate_hz == 52 ? 1800000000U : 600000000U;
+	}
+#endif
+	return WINDOW_US;
+}
+
 void bench_begin(struct benchmark *run, const struct request *req, uint64_t now)
 {
 	memset(run, 0, sizeof(*run));
 	run->request_id = req->id;
 	run->start_us = now + WARMUP_US;
 	run->delayed = req->opcode == CMD_DELAYED;
+#ifdef CONFIG_SENSORBENCH_STABILITY
+	run->rate_hz = bench_rate_hz(req->opcode);
+#endif
 	run->active = true;
 }
 
 bool bench_in_window(const struct benchmark *run, uint64_t t_us)
 {
-	return run->active && t_us >= run->start_us && t_us - run->start_us < WINDOW_US;
+	return run->active && t_us >= run->start_us && t_us - run->start_us < duration_us(run);
 }
 
 bool bench_sent(struct benchmark *run, uint64_t t_us, bool success)
@@ -75,7 +112,15 @@ void bench_report(const struct benchmark *run, uint32_t boot, uint64_t stop_us,
 	sys_put_le32(run->count, out + 30);
 	sys_put_le32(run->delayed ? STALL_MS : 0, out + 34);
 	sys_put_le32(STALL_EVERY, out + 38);
-	sys_put_le32(WINDOW_US, out + 42);
+#ifdef CONFIG_SENSORBENCH_STABILITY
+	if (run->rate_hz != 0) {
+		/* Long runs have no stall cadence. Report verified settings instead. */
+		sys_put_le16(run->rate_hz, out + 38);
+		out[40] = run->ctrl1_xl;
+		out[41] = run->ctrl2_g;
+	}
+#endif
+	sys_put_le32(duration_us(run), out + 42);
 	finish(out);
 	send(out);
 }

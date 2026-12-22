@@ -105,6 +105,25 @@ increments the count, which makes the host reject the incomplete log.
 Use the [trial recorder](../../host/README.md#timed-trial) after verifying
 each image on the intended board.
 
+## Queued stability build
+
+Use the same workspace as below. Build one B image for all three
+[long-run commands](../../docs/uart-protocol.md#queued-stability-runs).
+
+```sh
+west build -b b_u585i_iot02a -d ../../day11/stability ../../../outputs/stm32-sensorbench/firmware/imu_stream -- '-DEXTRA_CONF_FILE=queued.conf;control.conf;benchmark.conf;stability.conf'
+```
+
+Verify that queueing, control, benchmark and stability support are enabled
+and queue stress is disabled. The devicetree still selects 52 Hz at boot.
+For each idle start, the main thread calls Zephyr's `sensor_attr_set`
+with `SENSOR_ATTR_SAMPLING_FREQUENCY` for acceleration and angular velocity.
+It reads CTRL1_XL and CTRL2_G over I2C2 and checks the requested rate
+and ranges before replying. A failed update leaves the board idle. Both
+channels are configured again on the next start. Rate changes occur before
+warm-up and never inside a measurement window. See the
+[recorder instructions](../../host/README.md#rate-and-stability-trials).
+
 ## Build and check
 
 Use the [Zephyr v4.5.0 workspace](../../docs/bring-up.md) with the pinned
@@ -123,8 +142,9 @@ with Zephyr's software CRC. It compares all 48 bytes with the checked-in
 limits and overflow. The [queue tests](../../tests/imu_frame/src/queue.c)
 check frame copying, FIFO slot reuse, a waiting receiver, exact drops
 and ordering after draining. Three [control tests](../../tests/imu_frame/src/control_test.c)
-check request recovery, replies and state changes. Four [benchmark tests](../../tests/imu_frame/src/benchmark_test.c)
-cover time boundaries, sender cadence, telemetry and a busy start. Expect 13 passes and
+check request recovery, replies and state changes. Six [benchmark tests](../../tests/imu_frame/src/benchmark_test.c)
+cover time boundaries, sender cadence, telemetry, busy starts, long windows
+and rate verification. Expect 15 passes and
 `PROJECT EXECUTION SUCCESSFUL`.
 Exit QEMU with Ctrl+A followed by X. The emulated board does not exercise
 the STM32 peripherals.

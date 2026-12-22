@@ -32,16 +32,26 @@ void control_reply(uint8_t out[REPLY_SIZE], const struct request *request,
 
 	switch (request->opcode) {
 #ifdef CONFIG_SENSORBENCH_BENCHMARK
+#ifdef CONFIG_SENSORBENCH_STABILITY
+	case CMD_RATE_26:
+	case CMD_RATE_104:
+	case CMD_SOAK_52:
+#endif
 	case CMD_NORMAL:
 	case CMD_DELAYED:
 		if (*running) {
 			result = 2;
-		} else {
-			*running = true;
+			break;
 		}
-		break;
+		__fallthrough;
 #endif
 	case CMD_START:
+#ifdef CONFIG_SENSORBENCH_STABILITY
+		if (stats->rate_error) {
+			result = 3;
+			break;
+		}
+#endif
 		*running = true;
 		break;
 	case CMD_STOP:

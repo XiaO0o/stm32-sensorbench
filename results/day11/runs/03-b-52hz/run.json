@@ -1,0 +1,51 @@
+{
+  "run_id": "03-b-52hz",
+  "order": 3,
+  "variant": "B",
+  "load": "normal",
+  "started_utc": "2026-12-21T23:48:31.639717+00:00",
+  "complete": true,
+  "board": "b_u585i_iot02a",
+  "imu": "ISM330DHCX",
+  "nominal_hz": 52,
+  "warmup_s": 5,
+  "measured_s": 1800,
+  "uart": "115200 8N1",
+  "host": "Darwin",
+  "python": "3.12.16",
+  "pyserial": "3.5",
+  "build": {
+    "image_sha256": "3a1b535aceb910d633bf992795eae3ad890d8d0387988515c146c21e96f8e7f4",
+    "config_sha256": "e8f26babeb9649cf22f0d5440d06664f52cb9556e33d55af75a87e8bc88d5eb4",
+    "inputs": {
+      "CMakeLists.txt": "a4e69aa643de8cf40a544dca4f0065a4d61430264320f306fe43841c8eac9f1d",
+      "Kconfig": "48dcff13baca5693546347944840d44691239cd7b0abc27c05072aae3923afc5",
+      "app.overlay": "0edc3a8c7f4cb24e42d975617a030ebd193ff9609885481d1ff6a45be44528b0",
+      "prj.conf": "f7ea4dcdec6931119871c961e5d8892295a623e706e4e8bd64cb1ffe6a708123",
+      "control.conf": "abd8acd30bbf15e9229b20ab95c58d3ffa1fcb98df58075448d01d7877214289",
+      "benchmark.conf": "3d680d2ce2cc6d2cf6ca74bf2c99e9e90c38cecf3aee4c0d78538ed833150643",
+      "src/benchmark.c": "dc316a0c3d13ba6df79d982601dc8102af8a79ab09ef3427c525d2307c3be09c",
+      "src/benchmark.h": "1269794891fbe29ac064938a791b9994336300273e8f5fb5b4c7238833b25642",
+      "src/control.c": "6bdcbddadb660369214403da3619d2d7bf8438aa1e33dc03110ba90c44f43406",
+      "src/control.h": "dc41eb112b1ed7f969c2cbd3ddc931feedc9bdca415af9debee8c6b873dc9ec1",
+      "src/frame.c": "111b3f27bc2bf39138eeeb694eea77684bd1acccd2d19bf67f3d2c8206b2cbf5",
+      "src/frame.h": "2fae54b25223334e78dea25dd380260eb7809f5321cdd09b1d4673ef253f5416",
+      "src/frame_queue.c": "1f8fc7dffb92340082fd6ca5addc4467d0cb8cb5824b13f7df266a496fcebdbf",
+      "src/frame_queue.h": "a42ebc99e3c41055dc0acbc24b8e963b2a887cbf78e460761c7f54ffc370ec02",
+      "src/main.c": "6d8da4fde84a067bfad4f87b969cb0583d5bfc97a8670c20f7ba158b034427f2",
+      "queued.conf": "69de139cd06188032042124b9586e9505e20a66a71a3a9f84809d7b1bc5dc0b9",
+      "stability.conf": "ebbc61580bfc6cf07fc9560fa3dd917bf64416b810556c20bae83c7d1d7fc8fa"
+    }
+  },
+  "stability_hz": 52,
+  "accel_range_g": 4,
+  "gyro_range_dps": 500,
+  "axes": "native sensor XYZ",
+  "timebase": "MCU microseconds since boot",
+  "timestamp": "after fresh six-axis fetch",
+  "guard_s": 3,
+  "traces": {
+    "rx.bin": "2ec9ad81d24e6d91831cf1b5a0e19accdecb676c1ee2ed27b5a85bd436519037",
+    "tx.bin": "5bc25284cca75b83303faf18d339425c638dbb5fc5782d3b21f171c3c2ea106b"
+  }
+}

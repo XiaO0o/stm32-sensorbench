@@ -10,23 +10,23 @@ from statistics import median
 from tempfile import TemporaryDirectory
 
 from .benchmark import replay, require
-from .trial import digest
+from .trial import digest, recorded_profile
 
 ORDER = ("normal", "delayed", "delayed", "normal", "normal", "delayed",
          "delayed", "normal", "normal", "delayed", "delayed", "normal")
 
 
-def checked_run(folder):
+def checked_run(folder, *, stability=False):
     """Recreate both outputs. Refuse a partial attempt or a modified recording."""
     meta = json.loads((folder / "run.json").read_text())
     require(meta["complete"] and meta["run_id"] == folder.name, f"invalid run {folder.name}")
-    require((meta["nominal_hz"], meta["warmup_s"], meta["measured_s"]) == (52, 5, 60),
-            "incompatible profile")
+    hz = recorded_profile(meta)
+    require((hz is not None) == stability, "incompatible profile")
     for name in ("rx.bin", "tx.bin"):
         require(digest(folder / name) == meta["traces"][name], f"modified {folder.name}/{name}")
     with TemporaryDirectory() as tmp:
         out = Path(tmp)
-        result = replay(folder, out, meta["variant"], meta["load"])
+        result = replay(folder, out, meta["variant"], meta["load"], hz)
         for name in ("samples.csv", "summary.json"):
             source = folder / name
             recorded = (gzip.decompress((folder / "samples.csv.gz").read_bytes())
@@ -36,14 +36,19 @@ def checked_run(folder):
     return meta, result
 
 
+def sample_rows(folder):
+    """Read a verified live CSV or its lossless archive."""
+    path = folder / "samples.csv"
+    with (path.open(encoding="utf-8", newline="") if path.exists() else
+          gzip.open(folder / "samples.csv.gz", "rt", encoding="utf-8", newline="")) as stream:
+        yield from csv.DictReader(stream)
+
+
 def wait_evidence(folder, result):
     """Count distinct delivered samples stamped within each complete sender wait."""
     if not result["injections"]:
         return []
-    path = folder / "samples.csv"
-    with (path.open(encoding="utf-8", newline="") if path.exists() else
-          gzip.open(folder / "samples.csv.gz", "rt", encoding="utf-8", newline="")) as stream:
-        samples = {int(r["seq"]): int(r["t_us"]) for r in csv.DictReader(stream)}
+    samples = {int(r["seq"]): int(r["t_us"]) for r in sample_rows(folder)}
     times = sorted(samples.values())
     records = []
     for event in result["injections"]:

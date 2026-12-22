@@ -88,6 +88,26 @@ static int ensure_imu_ready(void)
 	return err == 0 ? device_init(imu) : err;
 }
 
+static int read_settings(uint8_t *xl, uint8_t *g)
+{
+	int err = i2c_reg_read_byte_dt(&bus, CTRL1_XL, xl);
+
+	return err == 0 ? i2c_reg_read_byte_dt(&bus, CTRL2_G, g) : err;
+}
+
+#ifdef CONFIG_SENSORBENCH_STABILITY
+static bool configure_rate(uint16_t hz, uint8_t *xl, uint8_t *g)
+{
+	const struct sensor_value freq = {.val1 = hz};
+
+	return sensor_attr_set(imu, SENSOR_CHAN_ACCEL_XYZ,
+			       SENSOR_ATTR_SAMPLING_FREQUENCY, &freq) == 0 &&
+	       sensor_attr_set(imu, SENSOR_CHAN_GYRO_XYZ,
+			       SENSOR_ATTR_SAMPLING_FREQUENCY, &freq) == 0 &&
+	       read_settings(xl, g) == 0 && bench_rate_matches(hz, *xl, *g);
+}
+#endif
+
 static int initialize(uint32_t *boot_id)
 {
 	uint8_t xl, g, fine;
@@ -100,10 +120,7 @@ static int initialize(uint32_t *boot_id)
 	if (err != 0) {
 		return err;
 	}
-	err = i2c_reg_read_byte_dt(&bus, CTRL1_XL, &xl);
-	if (err == 0) {
-		err = i2c_reg_read_byte_dt(&bus, CTRL2_G, &g);
-	}
+	err = read_settings(&xl, &g);
 	if (err != 0) {
 		return err;
 	}
@@ -257,7 +274,24 @@ static bool acquisition_enabled(uint32_t boot_id)
 			k_msleep(1);
 		}
 #endif
+#ifdef CONFIG_SENSORBENCH_BENCHMARK
+		bool timed = request.opcode == CMD_NORMAL || request.opcode == CMD_DELAYED;
+#endif
+#ifdef CONFIG_SENSORBENCH_STABILITY
+		uint16_t hz = bench_rate_hz(request.opcode);
+		uint8_t xl = 0, g = 0;
+		bool rate_error = false;
+
+		timed = timed || hz != 0;
+		if (!running && (timed || request.opcode == CMD_START)) {
+			/* Legacy starts must restore 52 Hz after a lower or higher rate. */
+			rate_error = !configure_rate(hz != 0 ? hz : 52, &xl, &g);
+		}
+#endif
 		const struct snapshot snapshot = {
+#ifdef CONFIG_SENSORBENCH_STABILITY
+			.rate_error = rate_error,
+#endif
 			.boot_id = boot_id,
 			.reads = stats.reads,
 			.sent = stats.sent,
@@ -281,9 +315,12 @@ static bool acquisition_enabled(uint32_t boot_id)
 #endif
 		(void)transmit(reply);
 #ifdef CONFIG_SENSORBENCH_BENCHMARK
-		if (reply[11] == 0 &&
-		    (request.opcode == CMD_NORMAL || request.opcode == CMD_DELAYED)) {
+		if (reply[11] == 0 && timed) {
 			bench_begin(&run, &request, now_us());
+#ifdef CONFIG_SENSORBENCH_STABILITY
+			run.ctrl1_xl = xl;
+			run.ctrl2_g = g;
+#endif
 		}
 #endif
 		break;
