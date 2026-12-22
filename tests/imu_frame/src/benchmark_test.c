@@ -1,3 +1,4 @@
+#include <string.h>
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/crc.h>
 #include <zephyr/ztest.h>
@@ -88,6 +89,77 @@ ZTEST(benchmark, test_reject_restart_while_busy)
 	control_reply(reply, &delayed, &running, &stats);
 	zassert_true(running);
 	zassert_equal(reply[11], 2);
+}
+
+static uint8_t footer[REPLY_SIZE];
+
+static bool save_record(const uint8_t *frame)
+{
+	memcpy(footer, frame, sizeof(footer));
+	return true;
+}
+
+ZTEST(benchmark, test_stability_profiles)
+{
+	static const struct {
+		uint8_t op, hz, xl, g;
+		uint32_t seconds;
+	} cases[] = {
+		{6, 26, 0x28, 0x24, 600},
+		{7, 104, 0x48, 0x44, 600},
+		{8, 52, 0x38, 0x34, 1800},
+	};
+	const uint64_t base = UINT32_MAX - WARMUP_US - 1;
+
+	for (size_t i = 0; i < ARRAY_SIZE(cases); ++i) {
+		struct request req = {.opcode = cases[i].op};
+		uint64_t end = base + WARMUP_US + cases[i].seconds * 1000000ULL;
+
+		bench_begin(&run, &req, base);
+		zassert_equal(run.rate_hz, cases[i].hz);
+		zassert_true(bench_in_window(&run, end - 1));
+		zassert_false(bench_in_window(&run, end));
+		run.sent = 99;
+		zassert_false(bench_sent(&run, end - 1, true));
+		run.ctrl1_xl = cases[i].xl;
+		run.ctrl2_g = cases[i].g;
+		zassert_true(bench_rate_matches(run.rate_hz, run.ctrl1_xl, run.ctrl2_g));
+		zassert_false(bench_rate_matches(run.rate_hz, run.ctrl1_xl ^ 0x10, run.ctrl2_g));
+		zassert_false(bench_rate_matches(run.rate_hz, run.ctrl1_xl, run.ctrl2_g ^ 0x10));
+		bench_report(&run, 7, end, save_record);
+		zassert_equal(footer[3], 6);
+		zassert_equal(sys_get_le16(footer + 38), cases[i].hz);
+		zassert_equal(footer[40], cases[i].xl);
+		zassert_equal(footer[41], cases[i].g);
+		zassert_equal(sys_get_le32(footer + 42), end - run.start_us);
+		zassert_equal(sys_get_le16(footer + 46), crc16_itu_t(0xffff, footer + 2, 44));
+	}
+}
+
+ZTEST(benchmark, test_rate_change_requires_idle_and_verified_settings)
+{
+	struct snapshot stats = {.queued = true, .rate_error = true};
+	bool running = false;
+	uint8_t reply[REPLY_SIZE];
+
+	for (uint8_t op = 6; op <= 8; ++op) {
+		struct request req = {.opcode = op};
+
+		stats.rate_error = true;
+		control_reply(reply, &req, &running, &stats);
+		zassert_equal(reply[11], 3);
+		zassert_false(running);
+		stats.rate_error = false;
+		control_reply(reply, &req, &running, &stats);
+		zassert_equal(reply[11], 0);
+		zassert_true(running);
+		control_reply(reply, &req, &running, &stats);
+		zassert_equal(reply[11], 2);
+		zassert_true(running);
+		req.opcode = CMD_STOP;
+		control_reply(reply, &req, &running, &stats);
+		zassert_false(running);
+	}
 }
 
 ZTEST_SUITE(benchmark, NULL, NULL, NULL, NULL, NULL);

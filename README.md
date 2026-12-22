@@ -20,6 +20,16 @@ queued build. Each of the 99 waits in the queued build contained two
 new acquisition timestamps. This measures sampling on the board.
 End-to-end latency remains unmeasured.
 
+## Rate and stability checks
+
+With no injected stalls, the queued build delivered **99,465 samples
+in 30 continuous minutes** at the nominal 52 Hz setting. Separate
+10-minute runs at 26 and 104 Hz delivered 16,577 and 66,313 samples.
+All three runs used one stationary board. Measured rates were about
+6.3% above nominal. No resets, queue drops or CRC errors were observed.
+The [stability report](results/day11/README.md) includes register
+readbacks, interval distributions and counts for each 10 s window.
+
 ## Replay the experiment
 
 From the repository root with the [Python 3.12 environment](host/README.md#reproduce-the-offline-run)
@@ -35,6 +45,9 @@ sample tables, then regenerates [per-run metrics](results/day10/runs.csv),
 and [comparison figures](results/day10/README.md). For a hardware rerun,
 see the [build and measurement procedure](results/day10/README.md#reproduction-on-hardware)
 and [experiment plan](docs/experiment-plan.md).
+
+Replay the separate multi-rate tests with
+`python -m host.stability results/day11/runs --out captures/stability`.
 
 ## Hardware and protocol checks
 
@@ -96,8 +109,9 @@ pyserial, pytest, NumPy and Matplotlib.
 
 ## Scope
 
-The tests cover one stationary B-U585I-IOT02A and a software delay in the
-sender. Both builds delivered every numbered sample in the measured windows.
+The tests cover one stationary B-U585I-IOT02A. Only the 52 Hz comparison
+injected software delays in the sender. Both builds delivered every
+numbered sample in the measured windows.
 The sequence counter starts after a fresh read, so it cannot reveal sensor
 updates overwritten between reads. A longer stall can fill the queue.
 When full, B drops the newest sample and increments a counter.

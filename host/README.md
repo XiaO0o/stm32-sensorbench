@@ -77,6 +77,48 @@ timing, snapshots, injection events and error counts. Compare both
 outputs with the originals. CRC errors cover the whole stream between
 the start reply and the report because a damaged timestamp is unreliable.
 
+## Rate and stability trials
+
+Use the [queued stability image](../firmware/imu_stream/README.md#queued-stability-build).
+After programming, enumerate the port again and match it to the ST-LINK
+probe. From the repository root with the host environment active, adapt
+the image and port to the verified setup. The commands below illustrate
+one trial and a board-free replay.
+
+```sh
+python -m host.trial --variant B --load normal --stability-hz 26 --order 1 --image ../../work/day11/stability/zephyr/zephyr.bin --port /dev/cu.usbmodem1303 --out captures/01-b-26hz
+python -m host.trial --replay captures/01-b-26hz --out captures/check-26hz
+```
+
+Use 104 Hz for order 2 and 52 Hz for order 3, with new directories each
+time. The stability flag selects both the command and the duration.
+26 and 104 Hz use 600 s. The 52 Hz stability window lasts 1,800 s.
+Without this flag the original benchmark uses 52 Hz for 60 s and
+requires its original build configuration. Keep the host awake, the port
+exclusive and the board still. The host listens for the 5 s warm-up,
+measurement and a 3 s guard for long runs. Progress messages use the
+first received sample as a reference. Only the board defines the window.
+
+Check the final IDLE status, actual control register values, counters
+and replayed files before the next run. For accepted long runs,
+`summary.json` lists pauses and sequence anomalies at the detecting
+sample's MCU timestamp. CRC rejection offsets cover the data stream
+including warm-up and guard. Counter totals alone do not locate errors
+in time. A changed boot ID invalidates a run. Retain interrupted attempts
+and restart from a known idle state in a fresh directory.
+
+For a board-free replay of the complete series, use a new directory.
+
+```sh
+python -m host.stability results/day11/runs --out captures/stability
+```
+
+This validates the three profiles against the raw traces, regenerates
+the [hardware results](../results/day11/README.md) and produces
+`runs.csv`, `windows.csv`, `stability.png` and `stability.svg`. A 10 s
+window without eligible intervals has blank error fields. Replaying
+the original 52 Hz comparison uses the separate command below.
+
 ## Compare the recorded runs
 
 From the Git root, choose a new output path. This command only reads

@@ -125,6 +125,33 @@ The report counters reset per experiment. Standard replies retain the
 boot totals, including warm-up and guard frames. A short window, changed
 boot, damaged report or missing event invalidates the attempt.
 
+### Queued stability runs
+
+The optional `CONFIG_SENSORBENCH_STABILITY` build adds three timed
+commands to the queued benchmark. Use a separate STATUS, start, STOP,
+STATUS exchange for each run. The data frame, 5 s warm-up and half-open
+MCU window rules are unchanged. No sleeps are injected.
+
+| Start opcode | Nominal rate | Window | CTRL1_XL masked by 0xFC | CTRL2_G |
+| --- | ---: | ---: | --- | --- |
+| 06 | 26 Hz | 600 s | 0x28 | 0x24 |
+| 07 | 104 Hz | 600 s | 0x48 | 0x44 |
+| 08 | 52 Hz | 1,800 s | 0x38 | 0x34 |
+
+The command opcode is byte 10 of a type 02 request. It is distinct
+from the record type at byte 3. From IDLE, set both channels and verify
+the settings before acknowledging a start. Result 3 means configuration
+or verification failed. Stay idle and retry the entire configuration
+on the next start. A timed start while running returns 2 without changing
+the rate. Starting 01, 04 or 05 from IDLE restores the original 52 Hz.
+
+For opcodes 06–08 only, the type 06 footer replaces the cadence word
+with a little-endian uint16 nominal rate at offsets 38–39 and the actual
+CTRL1_XL and CTRL2_G bytes read before warm-up at 40 and 41. Injection
+count and delay must be zero. Duration at 42–45 remains uint32 in µs.
+Reject a mismatch between request, reply, footer and recording profile.
+Use the selected nominal period for timing errors and the 2T threshold.
+
 ## CRC and worked example
 
 Use CRC-16/IBM-3740 (also called CRC-16/CCITT-FALSE).
@@ -219,8 +246,8 @@ cannot distinguish a queue drop from a transport error.
 Compute Δt only between adjacent CRC-valid data records in the same
 measurement window and segment, with d = 1 and increasing timestamps.
 Do not bridge a duplicate or late record. Keep long consecutive intervals,
-including pauses over twice the target period. Compare against 1000/52 ms
-as defined in the [experiment plan](experiment-plan.md#analysis-and-completion).
+including pauses over twice the target period. Compare against 1000 / nominal Hz
+in ms. The [core comparison](experiment-plan.md#analysis-and-completion) uses 52 Hz.
 
 ## Line budget
 

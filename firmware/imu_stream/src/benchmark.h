@@ -21,6 +21,11 @@ struct benchmark {
 	uint64_t start_us;
 	bool active;
 	bool delayed;
+#ifdef CONFIG_SENSORBENCH_STABILITY
+	uint16_t rate_hz;
+	uint8_t ctrl1_xl;
+	uint8_t ctrl2_g;
+#endif
 
 	/* Producer only. */
 	uint32_t first_seq;
@@ -37,6 +42,10 @@ struct benchmark {
 	struct stall events[MAX_STALLS];
 };
 
+#ifdef CONFIG_SENSORBENCH_STABILITY
+uint16_t bench_rate_hz(uint8_t opcode);
+bool bench_rate_matches(uint16_t hz, uint8_t xl, uint8_t g);
+#endif
 void bench_begin(struct benchmark *run, const struct request *req, uint64_t now);
 bool bench_in_window(const struct benchmark *run, uint64_t t_us);
 bool bench_sent(struct benchmark *run, uint64_t t_us, bool success);
